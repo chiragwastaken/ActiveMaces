@@ -35,6 +35,21 @@ Compatibility is achieved by compiling against 1.21, reflecting renamed constant
 
 ---
 
+## Gallery
+
+Real in-game screenshots of ActiveMaces 1.1.0 on Paper 1.21.11, captured at **1920x1080** with a real Minecraft 1.21.11 Java client. Every image is a raw F2 capture with a real item hovered; no pixels were edited and no AI image tools were used. F1 was used only to hide chat, the hotbar and the boss bar so the GUI and tooltip stay clean.
+
+| | | |
+|---|---|---|
+| [![Command Center](gallery/01-command-center.png)](gallery/01-command-center.png)<br>**01 - Command Center** | [![Scarcity, Caps & Ascension Purge](gallery/02-scarcity-ascension.png)](gallery/02-scarcity-ascension.png)<br>**02 - Scarcity & Ascension Purge** | [![Enchantment Quotas](gallery/03-enchantment-quotas.png)](gallery/03-enchantment-quotas.png)<br>**03 - Enchantment Quotas** |
+| [![Storage & Anti-Hoarding](gallery/04-storage-policy.png)](gallery/04-storage-policy.png)<br>**04 - Storage & Anti-Hoarding** | [![Combat, Damage, Fall & Cooldowns](gallery/05-combat-balance.png)](gallery/05-combat-balance.png)<br>**05 - Combat & Cooldowns** | [![Custom 3x3 Recipe & Forging Ritual](gallery/06-recipe-ritual.png)](gallery/06-recipe-ritual.png)<br>**06 - Recipe & Forging Ritual** |
+| [![Tracked Maces Registry](gallery/07-registry.png)](gallery/07-registry.png)<br>**07 - Tracked Maces Registry** | [![Mace Inspector](gallery/08-mace-inspector.png)](gallery/08-mace-inspector.png)<br>**08 - Mace Inspector** | [![Two-Step Confirmation](gallery/09-confirm-revoke.png)](gallery/09-confirm-revoke.png)<br>**09 - Two-Step Confirmation** |
+| [![Player Mace Codex](gallery/10-player-codex.png)](gallery/10-player-codex.png)<br>**10 - Player Mace Codex** | [![Presets & System](gallery/11-presets-system.png)](gallery/11-presets-system.png)<br>**11 - Presets & System** | [![Auto-Update & Empty-Server Restart](gallery/12-auto-update.png)](gallery/12-auto-update.png)<br>**12 - Auto-Update & Restart** |
+
+Click any image for the full 1920x1080 PNG. Full-size screenshots with feature write-ups live in [`gallery/README.md`](gallery/README.md), and Modrinth titles, descriptions and alt text live in [`gallery/ALT_TEXT.md`](gallery/ALT_TEXT.md).
+
+---
+
 ## Installation
 
 1. Drop `ActiveMaces-1.1.0.jar` into your server's `plugins/` folder.
