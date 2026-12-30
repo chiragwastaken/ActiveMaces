@@ -105,7 +105,7 @@ Non-op carrying a Density mace under `INVENTORY_ONLY`:
 - `/am update gui` opens the 54-slot Update & Auto-Restart screen.
 - Status card shows running v1.1.0; Auto Update Enabled defaults ON; Restart Mode defaults to Auto.
 - Auto Update master toggle flips OFF and back ON and immediately reschedules the check task.
-- Clicking **Check for Updates Now** performed a live GitHub API query against `chiragwastaken/ActiveMaces` and logged `Update check: running v1.1.0, latest release v1.0.0 — up to date.` while keeping the GUI valid.
+- Clicking **Check for Updates Now** performed a live GitHub API query against `chiragwastaken/ActiveMaces`: during development it logged `Update check: running v1.1.0, latest release v1.0.0 — up to date.`; after publishing v1.1.0 it logged `Update check: running v1.1.0, latest release v1.1.0 — up to date.` while keeping the GUI valid.
 
 ### Death Drop Regression — passed
 
