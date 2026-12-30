@@ -3,7 +3,7 @@ version: '${version}'
 main: dev.activemaces.ActiveMacesPlugin
 api-version: '1.21'
 authors: [chiragwastaken]
-description: Scarcity, anti-dupe, combat balance and a 100% in-game configurable control panel for Maces.
+description: Scarcity, anti-dupe, combat balance, a 100% in-game configurable 6x9 control panel and self-updating empty-server restarts for Maces. Paper 1.21 - 26.4.x.
 website: https://github.com/chiragwastaken/ActiveMaces
 softdepend: [PlaceholderAPI, WorldGuard, CombatLogX, Vault]
 load: POSTWORLD
@@ -11,7 +11,7 @@ load: POSTWORLD
 commands:
   activemaces:
     description: Open the Active Maces control panel or manage tracked maces.
-    usage: /<command> [gui|status|track|list|dropped|give|revoke|purge|preset|reload]
+    usage: /<command> [gui|status|track|list|dropped|give|revoke|purge|preset|reload|update]
     aliases: [am, maces, activemace]
 
 permissions:
@@ -32,6 +32,7 @@ permissions:
       activemaces.admin.preset: true
       activemaces.admin.reload: true
       activemaces.admin.list: true
+      activemaces.admin.update: true
       activemaces.bypass: true
   activemaces.admin.gui:
     description: Open the admin 6x9 Double-Chest GUI.
@@ -53,6 +54,9 @@ permissions:
     default: op
   activemaces.admin.list:
     description: List tracked or dropped maces in chat.
+    default: op
+  activemaces.admin.update:
+    description: Check, stage, apply or cancel automatic plugin updates.
     default: op
   activemaces.status:
     description: View the Active Maces summary and Codex.

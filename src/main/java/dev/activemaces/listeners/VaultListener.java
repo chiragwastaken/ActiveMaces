@@ -8,13 +8,12 @@ import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
-import org.bukkit.block.data.type.Vault;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.VaultDisplayItemEvent;
 import org.bukkit.event.world.LootGenerateEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -161,25 +160,39 @@ public final class VaultListener implements Listener {
         return java.util.concurrent.ThreadLocalRandom.current().nextDouble();
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onVaultDisplay(VaultDisplayItemEvent event) {
-        ItemStack display = event.getDisplayItem();
-        if (display == null || display.getType() != Material.HEAVY_CORE) return;
-        ActiveMacesConfig cfg = plugin.config().get();
-        ActiveMacesConfig.Acquisition acq = cfg.acquisition;
-        boolean ominous = false;
+    /**
+     * Dynamically registered for servers that ship {@code VaultDisplayItemEvent} (added after 1.21).
+     * Invoked through reflection so this class still loads on the oldest supported 1.21 builds.
+     */
+    public void handleVaultDisplay(Event rawEvent) {
         try {
-            ominous = event.getBlock().getBlockData() instanceof Vault vaultData && vaultData.isOminous();
+            Object displayObject = rawEvent.getClass().getMethod("getDisplayItem").invoke(rawEvent);
+            if (!(displayObject instanceof ItemStack display) || display.getType() != Material.HEAVY_CORE) return;
+            ActiveMacesConfig cfg = plugin.config().get();
+            ActiveMacesConfig.Acquisition acq = cfg.acquisition;
+            boolean ominous = false;
+            try {
+                Object block = rawEvent.getClass().getMethod("getBlock").invoke(rawEvent);
+                if (block != null) {
+                    Object blockData = block.getClass().getMethod("getBlockData").invoke(block);
+                    if (blockData != null) {
+                        ominous = (Boolean) blockData.getClass().getMethod("isOminous").invoke(blockData);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            boolean hide = isCapped(cfg) && acq.blockHeavyCoreVaultDropWhenCapped;
+            if (ominous && acq.ominousVaultHeavyCoreChanceOverride >= 0) {
+                double chance = Math.max(0.0, Math.min(1.0, acq.ominousVaultHeavyCoreChanceOverride));
+                if (acq.ominousVaultHeavyCoreChanceOverride == 0.0 || ThreadLocalRandomCurrent() >= chance) hide = true;
+            }
+            if (hide) {
+                ItemStack fallback = fallbackItem(cfg);
+                Object replacement = fallback == null ? new ItemStack(Material.DIAMOND, 1) : fallback;
+                rawEvent.getClass().getMethod("setDisplayItem", ItemStack.class).invoke(rawEvent, replacement);
+            }
         } catch (Throwable ignored) {
-        }
-        boolean hide = isCapped(cfg) && acq.blockHeavyCoreVaultDropWhenCapped;
-        if (ominous && acq.ominousVaultHeavyCoreChanceOverride >= 0) {
-            double chance = Math.max(0.0, Math.min(1.0, acq.ominousVaultHeavyCoreChanceOverride));
-            if (acq.ominousVaultHeavyCoreChanceOverride == 0.0 || ThreadLocalRandomCurrent() >= chance) hide = true;
-        }
-        if (hide) {
-            ItemStack fallback = fallbackItem(cfg);
-            event.setDisplayItem(fallback == null ? new ItemStack(Material.DIAMOND, 1) : fallback);
+            // Display mirroring is best-effort; real loot is enforced in LootGenerateEvent.
         }
     }
 }

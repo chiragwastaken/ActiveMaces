@@ -72,6 +72,10 @@ public final class ActiveMacesPlaceholderExpansion extends PlaceholderExpansion 
             case "storage_mode" -> cfg.storage.policy.name();
             case "plain_active" -> Integer.toString(scarcity.plainCount());
             case "plain_max" -> cfg.scarcity.maxUnenchantedMaces < 0 ? "unlimited" : Integer.toString(cfg.scarcity.maxUnenchantedMaces);
+            case "update_current" -> plugin.updates() == null ? "" : plugin.updates().currentVersion();
+            case "update_latest" -> plugin.updates() == null || plugin.updates().latestVersion().isBlank() ? "unknown" : plugin.updates().latestVersion();
+            case "update_staged" -> plugin.updates() == null || !plugin.updates().hasStagedUpdate() ? "false" : plugin.updates().staged().version;
+            case "update_available" -> Boolean.toString(plugin.updates() != null && (plugin.updates().hasStagedUpdate() || plugin.updates().isUpdateAvailable()));
             default -> null;
         };
     }

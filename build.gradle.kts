@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.activemaces"
-version = "1.0.0"
+version = providers.gradleProperty("buildVersion").orElse("1.1.0").get()
 description = "Scarcity, anti-dupe, combat balance and a complete in-game control panel for Maces."
 
 repositories {
@@ -13,8 +13,13 @@ repositories {
     maven("https://maven.enginehub.org/repo/")
 }
 
+// Build against the oldest supported Paper API (1.21) so the jar loads on 1.21 through 26.4.x.
+// Override with -PpaperApi=... / -PjavaVersion=... to run compile-compatibility checks against newer APIs.
+val paperApi = providers.gradleProperty("paperApi").orElse("1.21-R0.1-SNAPSHOT")
+val javaVersion = providers.gradleProperty("javaVersion").orElse("21")
+
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    compileOnly("io.papermc.paper:paper-api:${paperApi.get()}")
     compileOnly("me.clip:placeholderapi:2.11.6")
 
     // Bundled into the final jar so the plugin has zero mandatory server dependencies.
@@ -25,13 +30,13 @@ dependencies {
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
+        languageVersion.set(JavaLanguageVersion.of(javaVersion.get().toInt()))
     }
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(21)
+    options.release.set(javaVersion.get().toInt())
 }
 
 tasks.processResources {
@@ -63,7 +68,7 @@ tasks.jar {
         attributes(
             "Implementation-Title" to "ActiveMaces",
             "Implementation-Version" to project.version,
-            "Built-With" to "Paper API 1.21.4 / Java 21"
+            "Built-With" to "Paper API 1.21 baseline / Java 21 (compatible 1.21 – 26.4.x)"
         )
     }
 }

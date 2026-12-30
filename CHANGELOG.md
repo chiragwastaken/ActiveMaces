@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.1.0 — 2026-12-31
+
+### Added
+
+- **Paper 1.21 – 26.4.x compatibility baseline:** release jar now compiles against Paper API 1.21 (Java 21) and is compile-checked against Paper API 26.4.1 (JDK 25).
+- Runtime compatibility layer: reflective `Attribute` constant resolution (`MAX_HEALTH`/`GENERIC_MAX_HEALTH`, `ARMOR`/`GENERIC_ARMOR`), dynamically registered `VaultDisplayItemEvent` (absent on 1.21.0, present from 1.21.1), and existing dynamic material/entity checks for shelves, copper chests and copper golems.
+- Runtime-verified on Paper 1.21, 1.21.1, 1.21.3, 1.21.4, 1.21.5, 1.21.8, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.1.
+- **Automatic self-update engine** (`UpdateService`):
+  - Polls the latest stable GitHub Release (or custom feed URL), compares semantic versions, downloads the plugin jar asynchronously.
+  - Verifies asset size, SHA-256 digest (when provided) and plugin.yml (`name`, `main` class, version matching release tag) before staging.
+  - Persists a staged-update marker and verifies/resumes pending updates across restarts.
+  - Replaces the installed `plugins/ActiveMaces.jar` with the staged jar, removes the pending marker/jar and keeps a timestamped backup of the old jar.
+  - Windows PowerShell helper waits for JVM exit, swaps the locked jar, backs up the old one, self-deletes and relaunches when enabled; POSIX uses in-place replacement and/or a shell helper.
+  - Restart modes `AUTO`, `SUPERVISOR`, `COMMAND`, `DISABLED` with optional restart command and automatic launch-command detection.
+  - **Empty-server restart scheduler:** immediate auto-restart when 0 players are online and the confirm/countdown windows elapse; waits when players are online, cancels any countdown if someone joins, and applies at the next zero-player window. Optional local-time maintenance window with overnight ranges.
+  - Installation receipt creates an `UPDATE_APPLIED` audit entry on next startup; failure backoff prevents retry loops.
+- **Update & Auto-Restart 6×9 GUI** (`UpdateMenu`) reachable from Presets & System, `/am update gui`, or the new update card: live status, toggles, timings, restart mode, maintenance times, restart command, repository/feed URL editors, Check Now, Apply When Empty, Force Apply & Restart (2-step confirm), Cancel, and detected launch preview.
+- New commands: `/am update status|check|apply [--force]|cancel|gui`, permission `activemaces.admin.update`.
+- New PlaceholderAPI placeholders: `%activemaces_update_current%`, `%activemaces_update_latest%`, `%activemaces_update_staged%`, `%activemaces_update_available%`.
+- New `auto-update` config section (fully commented in default `config.yml`), category reset support and GUI editors.
+- GitHub Actions `Release` workflow: pushing a `v*` tag builds the matching jar version and publishes/uploads the release asset automatically.
+- Gradle build properties `-PbuildVersion`, `-PpaperApi`, `-PjavaVersion` for release versioning and API compatibility checks.
+
+### Changed
+
+- `build.gradle.kts` default compile dependency moved from Paper API 1.21.4 to Paper API 1.21 to preserve binary compatibility with the oldest supported builds.
+- README, testing notes and release documentation updated for the 1.21 – 26.4 support range and automatic updates.
+
+### Verified
+
+- 1.1.0 functional suites on Paper 1.21.4: GUI 74/74, gameplay 47/47, storage 14/14, presets 9/9, update GUI 9/9, death-drop regression passed.
+- Full self-update integration tests: empty server 14/14 and player-online wait 17/17 on Paper 1.21.4; empty server 14/14 on Paper 26.4.1 with Java 25.
+- Cross-version startup/status matrix clean on 11 Paper versions from 1.21 to 26.4.1; live bot GUI + mint tests passed on 1.21 and 1.21.5.
+
 ## 1.0.0 — 2026-12-31
 
 ### Added

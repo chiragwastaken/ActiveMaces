@@ -159,4 +159,19 @@ public final class ConfigEnums {
             this.description = description;
         }
     }
+
+    public enum RestartMode {
+        AUTO("Auto", "Replace the jar and restart automatically using the detected launch command; if the server is managed by a panel/systemd it falls back to a clean shutdown."),
+        SUPERVISOR("Supervisor / Panel", "Replace the jar, then stop cleanly and let your panel, systemd or container supervisor start the server again."),
+        COMMAND("Custom Command", "Always use the configured Restart Command to launch the server after the jar swap."),
+        DISABLED("Disabled", "Download and stage updates only; never restart automatically. Apply manually when convenient.");
+
+        public final String label;
+        public final String description;
+
+        RestartMode(String label, String description) {
+            this.label = label;
+            this.description = description;
+        }
+    }
 }

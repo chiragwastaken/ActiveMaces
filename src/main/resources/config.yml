@@ -493,3 +493,46 @@ notifications:
 codex:
   # When true, non-admins running /activemaces open the read-only Player Mace Codex 6×9 GUI.
   player-codex-enabled: true
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 11) AUTO UPDATE & EMPTY-SERVER RESTART
+# ──────────────────────────────────────────────────────────────────────────────
+auto-update:
+  # Master switch for scheduled GitHub release checks, downloads and automatic installs.
+  # Manual /am update check still works when disabled, but nothing is downloaded or applied.
+  enabled: true
+  # GitHub repository in owner/repo form. The latest non-draft, non-prerelease GitHub Release
+  # is checked and its ActiveMaces-*.jar asset is downloaded.
+  repository: "chiragwastaken/ActiveMaces"
+  # Optional advanced override: a full URL returning a single GitHub-release-shaped JSON object
+  # (used for mirrors, proxies or local update feeds). Leave blank to use repository above.
+  feed-url: ""
+  # Minutes between scheduled checks. Minimum 1. Default 360 (6 hours).
+  check-interval-minutes: 360
+  # Seconds after server startup before the first scheduled check.
+  initial-delay-seconds: 30
+  # true: after a verified update is staged, apply it and restart at the next safe empty-server window.
+  # false: download and stage only; apply manually with /am update apply or the Update GUI.
+  auto-install: true
+  # AUTO             = replace jar and relaunch automatically when a launch command is known; otherwise stop for the supervisor.
+  # SUPERVISOR       = replace jar, then stop cleanly and let your panel/systemd/container restart the server.
+  # COMMAND          = always relaunch with restart-command below after the swap.
+  # DISABLED         = never restart automatically (same as download/stage only).
+  restart-mode: AUTO
+  # While an update is staged, the server waits until 0 players are online for this many seconds.
+  empty-confirm-seconds: 10
+  # How often (seconds) online count is checked while an update is staged. Minimum 1.
+  empty-poll-seconds: 2
+  # Extra delay after the empty-server window is confirmed before the restart is executed.
+  restart-delay-seconds: 10
+  # Optional launch command used by COMMAND mode (and preferred by AUTO). Leave blank to auto-detect
+  # the current JVM command line. Examples: "java -Xmx4G -jar paper.jar nogui" or "./start.sh".
+  restart-command: ""
+  maintenance-window:
+    # When true, automatic empty-server restarts only happen inside the local-time window below.
+    # Overnight windows such as 23:00 -> 06:00 are supported. Forced /am update apply --force ignores this.
+    enabled: false
+    start: "04:00"
+    end: "06:00"
+  # Keep the previous plugin jar in plugins/ActiveMaces/update/backups/ before replacing it.
+  keep-old-jar-backup: true

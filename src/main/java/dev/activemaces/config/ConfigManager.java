@@ -3,6 +3,7 @@ package dev.activemaces.config;
 import dev.activemaces.ActiveMacesPlugin;
 import dev.activemaces.config.ActiveMacesConfig.Acquisition;
 import dev.activemaces.config.ActiveMacesConfig.Ascension;
+import dev.activemaces.config.ActiveMacesConfig.AutoUpdate;
 import dev.activemaces.config.ActiveMacesConfig.Balance;
 import dev.activemaces.config.ActiveMacesConfig.Codex;
 import dev.activemaces.config.ActiveMacesConfig.Combat;
@@ -21,6 +22,7 @@ import dev.activemaces.config.ConfigEnums.EffectScope;
 import dev.activemaces.config.ConfigEnums.GrindstonePolicy;
 import dev.activemaces.config.ConfigEnums.InactivityAction;
 import dev.activemaces.config.ConfigEnums.OnDeathPolicy;
+import dev.activemaces.config.ConfigEnums.RestartMode;
 import dev.activemaces.config.ConfigEnums.StoragePolicy;
 import dev.activemaces.config.ConfigEnums.TrackMode;
 import dev.activemaces.config.ConfigEnums.UntrackedPolicy;
@@ -115,6 +117,7 @@ public final class ConfigManager {
             case "effects" -> config.effects = defaults.effects;
             case "notifications" -> config.notifications = defaults.notifications;
             case "codex" -> config.codex = defaults.codex;
+            case "update", "auto-update" -> config.autoUpdate = defaults.autoUpdate;
             default -> {
             }
         }
@@ -470,6 +473,23 @@ public final class ConfigManager {
         no.discordAvatarUrl = y.getString("notifications.discord.avatar-url", no.discordAvatarUrl);
 
         cfg.codex.playerCodexEnabled = y.getBoolean("codex.player-codex-enabled", cfg.codex.playerCodexEnabled);
+
+        AutoUpdate au = cfg.autoUpdate;
+        au.enabled = y.getBoolean("auto-update.enabled", au.enabled);
+        au.repository = y.getString("auto-update.repository", au.repository);
+        au.feedUrl = y.getString("auto-update.feed-url", au.feedUrl);
+        au.checkIntervalMinutes = y.getInt("auto-update.check-interval-minutes", au.checkIntervalMinutes);
+        au.initialDelaySeconds = y.getInt("auto-update.initial-delay-seconds", au.initialDelaySeconds);
+        au.autoInstall = y.getBoolean("auto-update.auto-install", au.autoInstall);
+        au.restartMode = enumValue(y, "auto-update.restart-mode", au.restartMode, RestartMode.class);
+        au.emptyConfirmSeconds = y.getInt("auto-update.empty-confirm-seconds", au.emptyConfirmSeconds);
+        au.emptyPollSeconds = y.getInt("auto-update.empty-poll-seconds", au.emptyPollSeconds);
+        au.restartDelaySeconds = y.getInt("auto-update.restart-delay-seconds", au.restartDelaySeconds);
+        au.restartCommand = y.getString("auto-update.restart-command", au.restartCommand);
+        au.maintenanceWindowEnabled = y.getBoolean("auto-update.maintenance-window.enabled", au.maintenanceWindowEnabled);
+        au.maintenanceWindowStart = y.getString("auto-update.maintenance-window.start", au.maintenanceWindowStart);
+        au.maintenanceWindowEnd = y.getString("auto-update.maintenance-window.end", au.maintenanceWindowEnd);
+        au.keepOldJarBackup = y.getBoolean("auto-update.keep-old-jar-backup", au.keepOldJarBackup);
         return cfg;
     }
 
@@ -706,6 +726,23 @@ public final class ConfigManager {
         y.set("notifications.discord.avatar-url", no.discordAvatarUrl);
 
         y.set("codex.player-codex-enabled", cfg.codex.playerCodexEnabled);
+
+        AutoUpdate au = cfg.autoUpdate;
+        y.set("auto-update.enabled", au.enabled);
+        y.set("auto-update.repository", au.repository);
+        y.set("auto-update.feed-url", au.feedUrl);
+        y.set("auto-update.check-interval-minutes", au.checkIntervalMinutes);
+        y.set("auto-update.initial-delay-seconds", au.initialDelaySeconds);
+        y.set("auto-update.auto-install", au.autoInstall);
+        y.set("auto-update.restart-mode", au.restartMode.name());
+        y.set("auto-update.empty-confirm-seconds", au.emptyConfirmSeconds);
+        y.set("auto-update.empty-poll-seconds", au.emptyPollSeconds);
+        y.set("auto-update.restart-delay-seconds", au.restartDelaySeconds);
+        y.set("auto-update.restart-command", au.restartCommand == null ? "" : au.restartCommand);
+        y.set("auto-update.maintenance-window.enabled", au.maintenanceWindowEnabled);
+        y.set("auto-update.maintenance-window.start", au.maintenanceWindowStart);
+        y.set("auto-update.maintenance-window.end", au.maintenanceWindowEnd);
+        y.set("auto-update.keep-old-jar-backup", au.keepOldJarBackup);
     }
 
     private void writeEvent(YamlConfiguration y, EventSettings settings, String base) {
@@ -743,6 +780,18 @@ public final class ConfigManager {
         if (cfg.effects.trackUpdateIntervalTicks < 1) cfg.effects.trackUpdateIntervalTicks = 1;
         if (cfg.effects.trackCoordinateFuzzRadius < 0) cfg.effects.trackCoordinateFuzzRadius = 0;
         if (cfg.combat.worldGuardFlagName == null || cfg.combat.worldGuardFlagName.isBlank()) cfg.combat.worldGuardFlagName = "allow-active-mace";
+        AutoUpdate au = cfg.autoUpdate;
+        if (au.repository == null) au.repository = "chiragwastaken/ActiveMaces";
+        if (au.feedUrl == null) au.feedUrl = "";
+        if (au.restartCommand == null) au.restartCommand = "";
+        if (au.checkIntervalMinutes < 1) au.checkIntervalMinutes = 1;
+        if (au.initialDelaySeconds < 0) au.initialDelaySeconds = 0;
+        if (au.emptyConfirmSeconds < 0) au.emptyConfirmSeconds = 0;
+        if (au.emptyPollSeconds < 1) au.emptyPollSeconds = 1;
+        if (au.restartDelaySeconds < 0) au.restartDelaySeconds = 0;
+        if (au.maintenanceWindowStart == null || !au.maintenanceWindowStart.matches("\\d{1,2}:\\d{2}")) au.maintenanceWindowStart = "04:00";
+        if (au.maintenanceWindowEnd == null || !au.maintenanceWindowEnd.matches("\\d{1,2}:\\d{2}")) au.maintenanceWindowEnd = "06:00";
+        if (au.restartMode == null) au.restartMode = RestartMode.AUTO;
     }
 
     // ---------------------------------------------------------------------

@@ -21,6 +21,7 @@ import dev.activemaces.recipe.RecipeRitualManager;
 import dev.activemaces.scarcity.ScarcityEngine;
 import dev.activemaces.storage.StorageRestrictionManager;
 import dev.activemaces.tracking.MaceTracker;
+import dev.activemaces.update.UpdateService;
 import dev.activemaces.util.DiscordWebhookService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
@@ -48,6 +49,7 @@ public final class ActiveMacesPlugin extends JavaPlugin {
     private ChatInputManager chatInput;
     private GuiManager guiManager;
     private VaultListener vaultListener;
+    private UpdateService updateService;
 
     @Override
     public void onEnable() {
@@ -88,6 +90,7 @@ public final class ActiveMacesPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new DeathListener(this), this);
         this.vaultListener = new VaultListener(this);
         getServer().getPluginManager().registerEvents(vaultListener, this);
+        registerOptionalVaultDisplayListener();
 
         PluginCommand command = getCommand("activemaces");
         if (command != null) {
@@ -101,6 +104,9 @@ public final class ActiveMacesPlugin extends JavaPlugin {
         this.recipeRitual.applyRecipeConfiguration();
         this.combat.startTasks();
         this.effectsBounty.startTasks();
+
+        this.updateService = new UpdateService(this);
+        this.updateService.initialize();
 
         // Full rescan shortly after startup (players may be online with /reload plugins).
         Bukkit.getScheduler().runTaskLater(this, () -> {
@@ -132,9 +138,30 @@ public final class ActiveMacesPlugin extends JavaPlugin {
                 + tracker.activeCount() + " active mace(s), storage mode " + configManager.get().storage.policy.label + ".");
     }
 
+    /**
+     * VaultDisplayItemEvent was added after 1.21. Register it dynamically when the server provides it
+     * so the same jar still loads cleanly on the oldest supported builds.
+     */
+    private void registerOptionalVaultDisplayListener() {
+        try {
+            Class<?> eventClass = Class.forName("org.bukkit.event.block.VaultDisplayItemEvent");
+            if (!org.bukkit.event.Event.class.isAssignableFrom(eventClass)) return;
+            @SuppressWarnings("unchecked")
+            Class<? extends org.bukkit.event.Event> typed = (Class<? extends org.bukkit.event.Event>) eventClass;
+            getServer().getPluginManager().registerEvent(typed, new org.bukkit.event.Listener() {
+            }, org.bukkit.event.EventPriority.HIGHEST, (listener, event) -> vaultListener.handleVaultDisplay(event), this, true);
+            getLogger().info("Vault display-item mirroring enabled (VaultDisplayItemEvent detected).");
+        } catch (ClassNotFoundException ignored) {
+            // Server predates VaultDisplayItemEvent; actual vault loot is still controlled via LootGenerateEvent.
+        } catch (Throwable throwable) {
+            getLogger().warning("Optional VaultDisplayItemEvent hook unavailable: " + throwable.getMessage());
+        }
+    }
+
     @Override
     public void onDisable() {
         try {
+            if (updateService != null) updateService.shutdown();
             if (effectsBounty != null) effectsBounty.shutdown();
             if (combat != null) combat.shutdown();
             if (recipeRitual != null) recipeRitual.shutdown();
@@ -165,6 +192,7 @@ public final class ActiveMacesPlugin extends JavaPlugin {
         if (effectsBounty != null) effectsBounty.refreshAfterReload();
         if (tracker != null) tracker.refreshOnlineItemsLater();
         if (scarcity != null) scarcity.scheduleAscensionCheck();
+        if (updateService != null) updateService.onConfigChanged();
         if (guiManager != null) {
             Bukkit.getScheduler().runTask(this, () -> {
                 if (guiManager != null) guiManager.refreshOpenMenus();
@@ -235,5 +263,9 @@ public final class ActiveMacesPlugin extends JavaPlugin {
 
     public GuiManager guiManager() {
         return guiManager;
+    }
+
+    public UpdateService updates() {
+        return updateService;
     }
 }

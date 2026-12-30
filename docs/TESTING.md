@@ -1,8 +1,8 @@
-# Verification Notes
+# Verification Notes — Active Maces 1.1.0
 
-Active Maces 1.0.0 was compiled with Gradle 9.8.2 on Temurin JDK 21 and loaded on a real **Paper 1.21.4 build 232** server (offline mode, superflat test world) with a scripted `mineflayer` 4.39.1 client. The test drivers live outside the plugin source tree and are not required at runtime.
+Active Maces 1.1.0 was compiled with Gradle 9.8.2 on Temurin JDK 21 and loaded on real **Paper** servers across the supported range. Functional tests used a scripted `mineflayer` 4.39.1 client; automatic self-update tests used a real Paper server and a local HTTP feed serving a real v1.2.0 test build of the plugin. Test drivers live outside the plugin source tree and are not needed at runtime.
 
-## Build
+## Build & Compile Compatibility
 
 ```
 > Task :compileJava
@@ -11,80 +11,136 @@ Active Maces 1.0.0 was compiled with Gradle 9.8.2 on Temurin JDK 21 and loaded o
 BUILD SUCCESSFUL
 ```
 
-Output: `build/libs/ActiveMaces-1.0.0.jar` (~14.7 MB, includes `org/sqlite/*` classes and native drivers).
+- **Release build:** compiled against **Paper API 1.21-R0.1-SNAPSHOT** on JDK 21, producing `build/libs/ActiveMaces-1.1.0.jar` (~14.8 MB, SQLite JDBC + native drivers bundled).
+- **Newest API check:** the same sources compile against **Paper API 26.4.1.build.94-beta** on JDK 25 (`-PpaperApi=26.4.1.build.94-beta -PjavaVersion=25`).
+- **Oldest API check:** by construction the release build uses only API present in Paper 1.21, with reflection for renamed `Attribute` constants and events added after 1.21.
 
-The plugin loaded with zero optional plugins installed:
+## Cross-Version Runtime Matrix
 
-```
-[ActiveMaces] Enabling ActiveMaces v1.0.0
-[ActiveMaces] Optional hooks — PlaceholderAPI: no, Vault: no, WorldGuard: no, CombatLogX: no
-[ActiveMaces] ActiveMaces enabled in ... ms — 0 active mace(s), storage mode Inventory Only.
-```
+Each server was set up in an isolated directory with the 1.1.0 jar, started, and sent `am status` after startup; results below are from real server logs.
 
-## GUI Suite — 74 passed, 0 failed
+| Paper version | Build | Java | Result |
+|---|---:|---:|---|
+| 1.21 | 130 | 21 | Clean enable, auto-update engine ready, `am status` OK; bot GUI + mint live test **5/5** |
+| 1.21.1 | 133 | 21 | Clean enable, Vault display hook detected, `am status` OK |
+| 1.21.3 | 83 | 21 | Clean enable, Vault display hook detected, `am status` OK |
+| 1.21.4 | 232 | 21 | Clean enable + all functional suites below |
+| 1.21.5 | 114 | 21 | Clean enable + `am status`; bot GUI + mint live test **5/5** |
+| 1.21.8 | 60 | 21 | Clean enable + `am status` |
+| 1.21.11 | 133 | 21 | Clean enable + `am status` |
+| 26.1.2 | 74 | 25 | Clean enable + `am status` |
+| 26.2 | 135 | 25 | Clean enable + `am status` |
+| 26.3 | 278 | 25 | Clean enable + `am status` |
+| 26.4.1 | 94 | 25 | Clean enable + `am status` + console smoke (`am update status`, presets, `am give` offline rejection, `am list`, `am dropped`, `am purge`, `am reload`, `am status`) + full auto-update self-replace test **14/14** |
+
+Zero compatibility exceptions (`NoSuchMethodError`, `NoSuchFieldError`, `NoClassDefFoundError`, `IncompatibleClassChangeError`, listener registration errors) appeared in any matrix run.
+
+### Version-specific compatibility handling verified
+
+- **Paper 1.21.0:** `VaultDisplayItemEvent` does not exist; the plugin still enables cleanly because the display listener is registered dynamically only when the class is present. Loot generation for vaults is still controlled through `LootGenerateEvent`.
+- **Paper 1.21.1+ / 1.21.4 / 26.4.1:** log line `Vault display-item mirroring enabled (VaultDisplayItemEvent detected).`
+- **Paper 1.21 / 1.21.1 vs 1.21.3+:** `Attribute.MAX_HEALTH` / `GENERIC_MAX_HEALTH` and `ARMOR` / `GENERIC_ARMOR` are resolved reflectively at runtime.
+- **Oldest live gameplay:** mineflayer 1.21 joined a Paper 1.21 server, opened the 54-slot dashboard, received a minted Density Mace #1 with live lore from console `am give`, and read `am status` (5/5 checks).
+- **1.21.5 live gameplay:** same live GUI + mint test passed (5/5).
+- **Newest console smoke:** Paper 26.4.1 with Java 25 ran update status, applied Balanced Competitive and Strict Ascension presets, rejected offline `am give`, listed maces/drops, purged, reloaded and reported status with zero errors.
+
+## Functional Suites on Paper 1.21.4
+
+### GUI Suite — 74 passed, 0 failed
 
 Verified through real container packets and clicks:
 
 - Main Hub opens as a 6-row chest window with live banner, 10 tiles, Save & Reload footer, Main Hub footer, Back Codex preview.
-- Every tile opens a 54-slot menu with the expected banner:
-  Scarcity, Enchantments, Storage, Death & Drops, Combat, Balance Extras, Recipe & Ritual, Holder Effects, Notifications, Registry.
-- Recipe & Ritual: page 1 draws the 3×3 grid and Save Recipe control; Next Page shows page 2 with Heavy Core Max Cap; Previous Page returns to the editor.
+- Every tile opens a 54-slot menu with the expected banner: Scarcity, Enchantments, Storage, Death & Drops, Combat, Balance Extras, Recipe & Ritual, Holder Effects, Notifications, Registry.
+- Recipe & Ritual page 1 draws the 3×3 grid and Save Recipe control; Next Page shows page 2 with Heavy Core Max Cap; Previous Page returns.
 - Effects menu paginates to page 2 and back.
 - Storage: `INVENTORY_ONLY` active by default, switching to `ENDER_CHEST_ONLY`, editing a granular toggle switches policy to `CUSTOM`, restoring `INVENTORY_ONLY` resets toggles.
-- Scarcity: toggle ON → OFF → ON via Left-Click; Middle-Click closes GUI for chat input; typing `5` sets Max Total Maces to 5 and reopens the same menu; restoring `2`; invalid `not-a-number` is rejected and the next valid value reopens the menu.
-- Enchantments: master Allow Enchanting toggle; Density quota and max-level cards at their computed slots.
-- Notifications hub → Forged event editor (Discord toggle), Appearance & FX editor (Stat Lore toggle), Discord webhook editor, each returning via Back.
+- Scarcity: toggle ON → OFF → ON; Middle-Click closes GUI for chat input; typing `5` sets Max Total Maces to 5 and reopens the same menu; restoring `2`; invalid `not-a-number` is rejected and the next valid value reopens the menu.
+- Enchantments: master toggle; Density quota and max-level cards at computed slots.
+- Notifications hub → Forged event editor, Appearance & FX editor, Discord webhook editor, each returning via Back.
 - Right-click Registry tile opens Presets & System; footer Main Hub returns.
 - Save & Reload left-click, right-click, and Shift+Right-Click reload path.
-- Main Hub Back opens read-only Player Codex preview with `Read-Only View` footer; Codex Back returns to admin dashboard.
+- Main Hub Back opens read-only Player Codex preview with `Read-Only View` footer; Codex Back returns to dashboard.
 
-## Gameplay Suite — 47 passed, 0 failed
+### Gameplay / Lifecycle Suite — 47 passed, 0 failed
 
-- Non-op `/am` opens Player Codex; `/am gui` denied with permission message; `/am track` gives the Mace Locator compass.
+- Non-op `/am` opens Codex; `/am gui` denied; `/am track` gives the Mace Locator compass.
 - `/am give Tester density` mints Density Mace #1 with live display name and stat lore.
-- `/am give Tester breach` without `--bypass` is denied by per-player cap (`you already hold the maximum of 1 mace`).
-- `/am give Tester breach --bypass` mints Breach Mace #2; status shows 2 active and Legendary lock ACTIVE.
-- Registry tabs/records; Right-Click opens Mace Inspector #1 with audit history; Change Owner chat prompt rejects same owner and stays pending; `cancel` reopens Inspector; Back returns to Registry.
-- Shift+Right-Click on a registry row opens the Confirm Revoke modal; Cancel returns without revoking.
-- Deopped player `/am` opens Codex showing 2 active maces and both active mace cards.
-- `/ec` is blocked for a non-bypass carrier (no unknown-command error reaches the player); `/am status` still works while carrying.
-- Dropping Density Mace #1 registers `DROPPED`; `/am dropped` lists it; after the 3s pickup cooldown and walking onto it, the player picks it back up.
-- `am give Tester plain --bypass` triggers automatic Ascension Purge at the exact moment both triggers are full; plain mace #3 is revoked and removed from the online holder; broadcast appears in log.
-- `am revoke #1` removes the Density mace from the online inventory, frees Density quota and reopens the Legendary lock.
-- `am revoke Tester` revokes remaining owned maces; final status shows 0 active maces.
+- `/am give Tester breach` without `--bypass` denied by per-player cap.
+- `/am give Tester breach --bypass` mints Breach #2; status shows 2 active and Legendary lock ACTIVE.
+- Registry tabs/records; Inspector #1 with audit history; Change Owner rejects same owner and stays pending; `cancel` reopens Inspector; Back returns to Registry.
+- Shift+Right-Click opens Confirm Revoke; Cancel returns without revoking.
+- Deopped player `/am` opens Codex showing 2 active maces and cards.
+- `/ec` blocked for a non-bypass carrier (no unknown-command error reaches the player); `/am status` still works while carrying.
+- Dropping Density #1 registers `DROPPED`; `/am dropped` lists it; after the 3s pickup cooldown the player re-picks it up (coordinates in registry track the moving Item entity).
+- `am give Tester plain --bypass` triggers automatic Ascension Purge the instant both triggers are full; plain #3 is revoked/removed; broadcast logged.
+- `am revoke #1` removes Density #1, frees its Density quota and reopens the Legendary lock.
+- `am revoke Tester` revokes remaining maces; final status shows 0 active.
 - Presets & System → Export SQLite Snapshot creates a `.db` backup via `VACUUM INTO`.
-- Zero unexpected plugin exceptions in the server log.
+- Zero unexpected plugin exceptions.
 
-## Storage Suite — 14 passed, 0 failed
+### Storage Restriction Suite — 14 passed, 0 failed
 
-Non-op player carrying a Density mace under `INVENTORY_ONLY`:
+Non-op carrying a Density mace under `INVENTORY_ONLY`:
 
-- Physical chest placed next to player cannot be opened while carrying the mace.
-- `/pv` and `/ah` do not reach the server as unknown commands while carrying.
+- Physical chest next to player cannot be opened while carrying the mace.
+- `/pv` and `/ah` blocked without reaching unknown-command handling.
 - After console revoke, the same chest opens normally.
-- While the chest remains open, a mace is added to the player's inventory:
-  - Shift-click (`MOVE_TO_OTHER_INVENTORY`) into the chest is cancelled and the mace remains in player inventory.
+- While the chest stays open, a mace is added to the player's inventory:
+  - Shift-click (`MOVE_TO_OTHER_INVENTORY`) into the chest is cancelled.
   - Number-key `HOTBAR_SWAP` into the chest is cancelled.
-  - Normal click placement of a cursor-held mace into the chest is cancelled.
+  - Normal cursor placement into the chest is cancelled.
   - Closing the chest leaves the mace owned by the player.
 - Zero unexpected plugin exceptions.
 
-## Preset Suite — 9 passed, 0 failed
+### Preset Suite — 9 passed, 0 failed
 
-- Saving a custom preset via chat input ("My Test Preset") stores it in SQLite and reopens Presets & System with the new card.
-- Custom preset card opens the confirmation modal; Confirm applies and returns to Presets & System.
-- Shift+Right-Click opens delete confirmation; Confirm removes the card.
-- Built-in preset card opens confirmation; Confirm applies Strict 2-Mace Ascension Purge and returns to Presets & System; Main Hub remains reachable.
+- Save custom preset via chat input; appears as a card.
+- Apply custom preset through Confirm modal.
+- Delete custom preset through Shift+Right-Click + Confirm modal.
+- Apply Strict 2-Mace Ascension Purge through Confirm modal; returns to Presets & System; Main Hub still reachable.
 
-Console smoke test also applied all five built-in presets, `/am reload`, `/am purge`, `/am list`, `/am dropped`, `/am status`, `/am give` offline rejection and `/am revoke #999` without errors.
+### Update GUI Suite — 9 passed, 0 failed
 
-## Death Drop Regression
+- `/am update gui` opens the 54-slot Update & Auto-Restart screen.
+- Status card shows running v1.1.0; Auto Update Enabled defaults ON; Restart Mode defaults to Auto.
+- Auto Update master toggle flips OFF and back ON and immediately reschedules the check task.
+- Clicking **Check for Updates Now** performed a live GitHub API query against `chiragwastaken/ActiveMaces` and logged `Update check: running v1.1.0, latest release v1.0.0 — up to date.` while keeping the GUI valid.
 
-A holder with a tracked Density mace was killed by `/kill`. The death drop produced a `DROPPED` registry entry, stayed active, and emitted **no** false `DUPE_DETECTED` alert. (During testing this caught a real race where the victim's inventory still contained the mace while death-drop Item entities spawned; the death listener now retires the `PLAYER_INV` presence before spawn.)
+### Death Drop Regression — passed
+
+A holder with a tracked Density mace was killed by `/kill`. The death drop produced a `DROPPED` registry entry, stayed active and emitted no false `DUPE_DETECTED` alert.
+
+## Automatic Self-Update Integration Tests
+
+A local HTTP feed served a real v1.2.0 plugin build (release JSON + jar with size and SHA-256 digest) to a running v1.1.0 server configured with `feed-url` pointing at it and short empty-window timings (`empty-confirm-seconds: 2`, `restart-delay-seconds: 1`, `poll: 1`). The tests used default `restart-mode: AUTO` on Windows so the generated PowerShell helper performed the after-exit jar swap and relaunch.
+
+### Zero players online — Paper 1.21.4 — 14 passed, 0 failed
+
+1. Release v1.2.0 discovered; feed JSON and jar fetched.
+2. SHA-256, size and `plugin.yml` validated; update staged.
+3. Empty window confirmed after 2s; restart countdown started; 1s later helper launched.
+4. Initial server shut down cleanly (exit 0); helper waited for the JVM PID.
+5. Helper moved the old v1.1.0 jar to `update/backups/`, copied the staged v1.2.0 jar to `plugins/ActiveMaces.jar`, removed pending/marker, deleted itself and relaunched the server with the auto-detected JVM launch command.
+6. New server log (`update/console.log`) showed `Enabling ActiveMaces v1.2.0`, `Auto-update engine ready — current v1.2.0`, and completed startup.
+7. Target jar SHA-256 equals the verified v1.2.0 artifact; backup SHA-256 equals old v1.1.0 artifact; pending directory and marker are empty/absent.
+8. New version stayed up; the v1.2.0 jar was downloaded exactly once and no update/restart loop occurred.
+
+### Player online when staged — Paper 1.21.4 — 17 passed, 0 failed
+
+1. A bot joined before the check; v1.2.0 was discovered and staged while 1 player was online.
+2. For 7+ seconds after staging, the server stayed up; no empty-window declaration, no countdown, no shutdown occurred.
+3. The bot disconnected; the monitor detected 0 players, confirmed the empty window for 2s, counted down 1s and launched the helper.
+4. The helper replaced the jar and relaunched; v1.2.0 started, jar/hash/backup/marker/pending assertions all passed, no update loop.
+
+### Zero players online — Paper 26.4.1 + Java 25 — 14 passed, 0 failed
+
+The same empty-server self-update flow was executed on the newest target version. The helper relaunched the Paper 26.4.1 server with Java 25, which enabled ActiveMaces v1.2.0 cleanly.
 
 ## Not Runtime-Tested in This Environment
 
-- 1.21.9+ / 26.x block and mob materials (shelves, copper chests, copper golems) — code paths use `Material.matchMaterial` fallbacks and entity-type string checks so they compile and run safely on 1.21.4.
-- Optional hooks with the actual PlaceholderAPI, WorldGuard, CombatLogX and Vault jars installed (soft hooks fail closed and log if unavailable).
-- Live Discord HTTP delivery (the async client, URL validation, payload builder and test button are implemented; no real webhook URL was used in tests).
-- Automated in-game anvil/enchanting-table/villager loot scenarios and PvP damage-floor combat tests; these paths were verified by code review against the Paper 1.21.4 API.
+- Optional hooks against the actual PlaceholderAPI, WorldGuard, CombatLogX and Vault jars (reflection hooks fail soft and log when unavailable).
+- Live Discord HTTP delivery (async client, URL validation, payload builder and test button implemented; no real webhook URL was used).
+- POSIX helper scripts on a Linux/macOS host (the Windows PowerShell helper path and in-process jar resolution were fully exercised; the generated POSIX shell scripts follow the same design but were not run on a Linux/macOS server in this environment).
+- Every intermediate patch release between the tested matrix versions (for example 1.21.6/1.21.7/1.21.9/1.21.10/26.1/26.1.1/26.4): compile checks against both API endpoints plus runtime tests at the boundaries and mid-family versions cover the API changes involved.
+- Automated in-game anvil/enchanting-table/villager loot and PvP damage-floor scenarios; these paths were verified by code review against the Paper 1.21 and 26.4 APIs.

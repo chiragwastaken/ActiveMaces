@@ -133,7 +133,8 @@ public final class HolderEffectBountyManager {
         applyPotion(player, applied, PotionEffectType.RESISTANCE, e.resistanceEnabled, e.resistanceAmplifier);
         applyPotion(player, applied, PotionEffectType.HEALTH_BOOST, e.healthBoostEnabled, e.healthBoostAmplifier);
 
-        AttributeInstance attribute = player.getAttribute(Attribute.MAX_HEALTH);
+        Attribute maxHealthType = dev.activemaces.util.AttributeCompat.maxHealth();
+        AttributeInstance attribute = maxHealthType == null ? null : player.getAttribute(maxHealthType);
         if (attribute != null) {
             AttributeModifier existing = attribute.getModifier(maxHealthKey);
             if (e.maxHealthEnabled && Math.abs(e.maxHealthHearts) > 0.0001) {
@@ -177,7 +178,8 @@ public final class HolderEffectBountyManager {
             }
         }
         if (maxHealthApplied.remove(player.getUniqueId())) {
-            AttributeInstance attribute = player.getAttribute(Attribute.MAX_HEALTH);
+            Attribute maxHealthType = dev.activemaces.util.AttributeCompat.maxHealth();
+            AttributeInstance attribute = maxHealthType == null ? null : player.getAttribute(maxHealthType);
             if (attribute != null) {
                 AttributeModifier existing = attribute.getModifier(maxHealthKey);
                 if (existing != null) {

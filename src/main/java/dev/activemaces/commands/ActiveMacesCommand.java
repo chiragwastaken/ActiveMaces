@@ -68,11 +68,12 @@ public final class ActiveMacesCommand implements CommandExecutor, TabCompleter {
             case "purge" -> handlePurge(sender);
             case "preset" -> handlePreset(sender, args);
             case "reload" -> handleReload(sender);
+            case "update" -> handleUpdate(sender, args);
             case "__cancelinput" -> {
                 if (sender instanceof Player player) plugin.chatInput().cancel(player);
             }
             default -> {
-                msg(sender, "<red>Unknown subcommand. Usage: /am [gui|status|track|list|dropped|give|revoke|purge|preset|reload]</red>");
+                msg(sender, "<red>Unknown subcommand. Usage: /am [gui|status|track|list|dropped|give|revoke|purge|preset|reload|update]</red>");
             }
         }
         return true;
@@ -327,6 +328,40 @@ public final class ActiveMacesCommand implements CommandExecutor, TabCompleter {
         msg(sender, "<red>Unknown preset '" + Text.safe(name) + "'. Built-ins: " + builtInList() + "; custom presets: " + customPresetList() + "</red>");
     }
 
+    private void handleUpdate(CommandSender sender, String[] args) {
+        if (!has(sender, "activemaces.admin.update")) {
+            msg(sender, "<red>You do not have permission to manage plugin updates.</red>");
+            return;
+        }
+        String action = args.length < 2 ? "status" : args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "status" -> {
+                msg(sender, "<gradient:#5eead4:#0d9488><bold>AUTO UPDATE STATUS</bold></gradient>");
+                for (String line : plugin.updates().statusLines()) sender.sendMessage(Text.parse(line));
+                sender.sendMessage(Text.parse("<gray>Commands: <white>/am update check</white> <dark_gray>|</dark_gray> <white>/am update apply [--force]</white> <dark_gray>|</dark_gray> <white>/am update cancel</white> <dark_gray>|</dark_gray> <white>/am update gui</white></gray>"));
+            }
+            case "check" -> {
+                if (plugin.updates().isChecking()) {
+                    msg(sender, "<yellow>An update check is already running.</yellow>");
+                    return;
+                }
+                msg(sender, "<gray>Checking the release feed asynchronously…</gray>");
+                plugin.updates().checkNow(sender, true);
+            }
+            case "apply", "install" -> {
+                boolean force = false;
+                for (int i = 2; i < args.length; i++) if (args[i].equalsIgnoreCase("--force")) force = true;
+                plugin.updates().requestApply(sender, force);
+            }
+            case "cancel" -> plugin.updates().cancelStaged(sender);
+            case "gui" -> {
+                if (sender instanceof Player player) plugin.guiManager().open(player, new dev.activemaces.gui.menus.UpdateMenu(plugin, player));
+                else msg(sender, "<red>Only players can open the Update GUI.</red>");
+            }
+            default -> msg(sender, "<red>Usage: /am update [status|check|apply [--force]|cancel|gui]</red>");
+        }
+    }
+
     private void handleReload(CommandSender sender) {
         if (!has(sender, "activemaces.admin.reload")) {
             msg(sender, "<red>You do not have permission to reload Active Maces.</red>");
@@ -367,6 +402,7 @@ public final class ActiveMacesCommand implements CommandExecutor, TabCompleter {
             if (has(sender, "activemaces.admin.purge")) subs.add("purge");
             if (has(sender, "activemaces.admin.preset")) subs.add("preset");
             if (has(sender, "activemaces.admin.reload")) subs.add("reload");
+            if (has(sender, "activemaces.admin.update")) subs.add("update");
             for (String sub : subs) if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(sub);
             return out;
         }
@@ -391,6 +427,16 @@ public final class ActiveMacesCommand implements CommandExecutor, TabCompleter {
                 String serial = "#" + record.serialNumber;
                 if (serial.startsWith(prefix) || Integer.toString(record.serialNumber).startsWith(prefix)) out.add(serial);
                 if (record.holderName != null && record.holderName.toLowerCase(Locale.ROOT).startsWith(prefix) && !out.contains(record.holderName)) out.add(record.holderName);
+            }
+            return out;
+        }
+        if (sub.equals("update")) {
+            if (args.length == 2) {
+                for (String option : List.of("status", "check", "apply", "cancel", "gui")) {
+                    if (option.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(option);
+                }
+            } else if (args.length == 3 && args[1].equalsIgnoreCase("apply") && "--force".startsWith(args[2].toLowerCase(Locale.ROOT))) {
+                out.add("--force");
             }
             return out;
         }

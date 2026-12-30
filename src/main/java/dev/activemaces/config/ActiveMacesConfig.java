@@ -7,6 +7,7 @@ import dev.activemaces.config.ConfigEnums.EffectScope;
 import dev.activemaces.config.ConfigEnums.GrindstonePolicy;
 import dev.activemaces.config.ConfigEnums.InactivityAction;
 import dev.activemaces.config.ConfigEnums.OnDeathPolicy;
+import dev.activemaces.config.ConfigEnums.RestartMode;
 import dev.activemaces.config.ConfigEnums.StoragePolicy;
 import dev.activemaces.config.ConfigEnums.TrackMode;
 import dev.activemaces.config.ConfigEnums.UntrackedPolicy;
@@ -34,6 +35,7 @@ public final class ActiveMacesConfig {
     public Effects effects = new Effects();
     public Notifications notifications = new Notifications();
     public Codex codex = new Codex();
+    public AutoUpdate autoUpdate = new AutoUpdate();
 
     public static ActiveMacesConfig defaults() {
         return new ActiveMacesConfig();
@@ -387,6 +389,29 @@ public final class ActiveMacesConfig {
 
     public static final class Codex {
         public boolean playerCodexEnabled = true;
+    }
+
+    /**
+     * GitHub-release based self-update engine. A newer release jar is downloaded, verified,
+     * staged, then swapped in for the currently loaded plugin jar. With zero players online the
+     * server restarts automatically; otherwise it waits for the next empty-server window.
+     */
+    public static final class AutoUpdate {
+        public boolean enabled = true;
+        public String repository = "chiragwastaken/ActiveMaces";
+        public String feedUrl = "";
+        public int checkIntervalMinutes = 360;
+        public int initialDelaySeconds = 30;
+        public boolean autoInstall = true;
+        public RestartMode restartMode = RestartMode.AUTO;
+        public int emptyConfirmSeconds = 10;
+        public int emptyPollSeconds = 2;
+        public int restartDelaySeconds = 10;
+        public String restartCommand = "";
+        public boolean maintenanceWindowEnabled = false;
+        public String maintenanceWindowStart = "04:00";
+        public String maintenanceWindowEnd = "06:00";
+        public boolean keepOldJarBackup = true;
     }
 
     public static final List<String> GLOW_COLORS = List.of(

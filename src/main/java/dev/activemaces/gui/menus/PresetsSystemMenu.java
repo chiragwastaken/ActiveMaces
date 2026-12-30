@@ -164,6 +164,21 @@ public final class PresetsSystemMenu extends AbstractDoubleChestMenu {
             }
         }));
 
+        dev.activemaces.update.UpdateService updates = plugin.updates();
+        List<String> updateLore = new ArrayList<>();
+        updateLore.add("<gray>Running: <white>v" + updates.currentVersion() + "</white> <dark_gray>|</dark_gray> <gray>Latest known: " + (updates.latestVersion().isBlank() ? "<dark_gray>not checked</dark_gray>" : "<white>v" + updates.latestVersion() + "</white>") + "</gray>");
+        updateLore.add(updates.hasStagedUpdate()
+                ? "<green>Staged: <white>v" + updates.staged().version + "</white> — installs at the next zero-player window.</green>"
+                : "<gray>Auto-checks GitHub Releases, verifies & swaps its own jar,</gray>");
+        if (!updates.hasStagedUpdate()) updateLore.add("<gray>then restarts when 0 players are online (or next empty window).</gray>");
+        updateLore.add("<gray>Auto update: " + (cfg.autoUpdate.enabled ? "<green>enabled</green>" : "<red>disabled</red>") + " <dark_gray>|</dark_gray> <gray>Mode: <white>" + cfg.autoUpdate.restartMode.label + "</white></gray>");
+        updateLore.add("");
+        updateLore.add("<yellow>Left-Click <dark_gray>»</dark_gray> <gray>Open Updates & Auto-Restart</gray>");
+        items.add(GuiItem.of(ItemBuilder.of(Material.REDSTONE_LAMP)
+                .name("<gradient:#5eead4:#0d9488><bold>Plugin Updates & Auto-Restart</bold></gradient>")
+                .lore(updateLore).glow(updates.hasStagedUpdate() || updates.isUpdateAvailable()).build(),
+                ctx -> plugin.guiManager().open(ctx.player(), new UpdateMenu(plugin, ctx.player()))));
+
         items.add(GuiWidgets.toggle(this, "Player Read-Only Codex GUI (/activemaces)", Material.BOOK, cfg.codex.playerCodexEnabled,
                 List.of("<gray>ON: non-admins running /activemaces open the read-only", "<gray>Player Mace Codex with active maces, remaining slots,", "<gray>claimed quotas, rules and holder counts.", "<gray>OFF: non-admins without activemaces.admin are denied."),
                 value -> plugin.config().update(c -> c.codex.playerCodexEnabled = value)));

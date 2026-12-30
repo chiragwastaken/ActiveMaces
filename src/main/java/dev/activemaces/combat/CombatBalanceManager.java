@@ -165,7 +165,8 @@ public final class CombatBalanceManager {
                 double allowedBypass = Math.min(vanillaBypass, Math.max(0.0, combat.breachArmorBypassCapPercent) / 100.0);
                 if (vanillaBypass > allowedBypass + 0.0001) {
                     double armor = 0.0;
-                    AttributeInstance armorAttribute = victim.getAttribute(Attribute.ARMOR);
+                    Attribute armorType = dev.activemaces.util.AttributeCompat.armor();
+                    AttributeInstance armorAttribute = armorType == null ? null : victim.getAttribute(armorType);
                     if (armorAttribute != null) armor = armorAttribute.getValue();
                     double armorReduction = Math.min(0.8, Math.max(0.0, armor * 0.04));
                     double denominator = 1.0 - armorReduction * (1.0 - vanillaBypass);
