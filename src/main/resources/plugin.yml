@@ -1,0 +1,65 @@
+name: ActiveMaces
+version: '${version}'
+main: dev.activemaces.ActiveMacesPlugin
+api-version: '1.21'
+authors: [chiragwastaken]
+description: Scarcity, anti-dupe, combat balance and a 100% in-game configurable control panel for Maces.
+website: https://github.com/chiragwastaken/ActiveMaces
+softdepend: [PlaceholderAPI, WorldGuard, CombatLogX, Vault]
+load: POSTWORLD
+
+commands:
+  activemaces:
+    description: Open the Active Maces control panel or manage tracked maces.
+    usage: /<command> [gui|status|track|list|dropped|give|revoke|purge|preset|reload]
+    aliases: [am, maces, activemace]
+
+permissions:
+  activemaces.use:
+    description: Allows use of the base /activemaces command.
+    default: true
+  activemaces.admin:
+    description: Full access to the admin control panel and every management subcommand.
+    default: op
+    children:
+      activemaces.use: true
+      activemaces.status: true
+      activemaces.track: true
+      activemaces.admin.gui: true
+      activemaces.admin.give: true
+      activemaces.admin.revoke: true
+      activemaces.admin.purge: true
+      activemaces.admin.preset: true
+      activemaces.admin.reload: true
+      activemaces.admin.list: true
+      activemaces.bypass: true
+  activemaces.admin.gui:
+    description: Open the admin 6x9 Double-Chest GUI.
+    default: op
+  activemaces.admin.give:
+    description: Mint a tracked mace.
+    default: op
+  activemaces.admin.revoke:
+    description: Revoke a tracked mace and free its slot.
+    default: op
+  activemaces.admin.purge:
+    description: Manually trigger the Ascension Purge.
+    default: op
+  activemaces.admin.preset:
+    description: Apply a built-in or custom preset.
+    default: op
+  activemaces.admin.reload:
+    description: Reload config.yml.
+    default: op
+  activemaces.admin.list:
+    description: List tracked or dropped maces in chat.
+    default: op
+  activemaces.status:
+    description: View the Active Maces summary and Codex.
+    default: true
+  activemaces.track:
+    description: Use the locator compass / ActionBar radar for Active Maces.
+    default: true
+  activemaces.bypass:
+    description: Bypass scarcity caps and storage restrictions while enabled in the config.
+    default: false

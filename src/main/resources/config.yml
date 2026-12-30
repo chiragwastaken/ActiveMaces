@@ -1,0 +1,495 @@
+# ╔══════════════════════════════════════════════════════════════════════════════╗
+# ║                         ACTIVE MACES — config.yml                           ║
+# ║  Every option below is mirrored 1:1 in the 54-slot Double-Chest GUI (/am).   ║
+# ║  Edit here or live in-game; the GUI updates this file without a restart.      ║
+# ╚══════════════════════════════════════════════════════════════════════════════╝
+#
+# Control legend inside the GUI:
+#   Boolean toggles  : Left-Click
+#   Numbers          : Left-Click +step | Right-Click -step | Shift = fast step
+#                      Q = reset default / toggle -1 | Middle-Click = type exact value
+#   Cycles / Enums   : Left-Click forward | Right-Click backward
+#   Text / Templates : Click and type in chat; the GUI reopens automatically
+#   Lists            : + Add Entry via chat | Left-Click an entry to remove it
+
+# MiniMessage prefix available as {prefix} in every notification template.
+prefix: "<gradient:#ffcc33:#ff7b00><bold>ActiveMaces</bold></gradient> <dark_gray>»</dark_gray> "
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 1) SCARCITY, GLOBAL CAPS & ASCENSION PURGE
+# ──────────────────────────────────────────────────────────────────────────────
+scarcity:
+  # -1 = unlimited, 0 = mace creation disabled, X = maximum Active Maces server-wide.
+  max-total-maces: 2
+  # Separate cap for plain (zero-claim) maces. -1 = unlimited, 0 = none allowed, X = cap.
+  max-unenchanted-maces: 4
+  # How many Active Maces one player may hold at once. -1 = unlimited, 0 = nobody.
+  max-per-player: 1
+  # Block shift-click bulk crafting so multiple maces can never pass the cap in one tick.
+  enforce-one-by-one-crafting: true
+  # Server-wide wait in seconds after a mace is destroyed before a replacement can be forged. 0 = off.
+  global-craft-cooldown-seconds: 0
+  # Untracked / legacy / creative / /give mace policy:
+  # REGISTER_IF_SPACE | DELETE | STRIP_ENCHANTS | IGNORE
+  untracked-mace-policy: REGISTER_IF_SPACE
+  # When true, maces pulled from Creative mode or /give are adopted and count against caps/quotas.
+  track-creative-and-command-maces: true
+  # Lets the configurable activemaces.bypass permission bypass caps, quotas, storage blocks and cooldowns.
+  allow-bypass-permission: true
+  ascension-purge:
+    # When every enabled trigger enchant quota fills, all non-trigger maces are immediately revoked.
+    enabled: true
+    # ALL listed enchants must have a finite quota (> 0) and be full for the purge to fire.
+    # Valid values: DENSITY, BREACH, WIND_BURST, MENDING, UNBREAKING, FIRE_ASPECT,
+    #               SMITE, BANE_OF_ARTHROPODS, CURSE_OF_VANISHING
+    trigger-enchants:
+      - DENSITY
+      - BREACH
+    # true = drop one Heavy Core for each shattered mace; false = burn the Heavy Cores.
+    refund-heavy-core-on-purge: false
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 2) ENCHANTMENT QUOTAS, LEVEL CAPS & REPAIR / GRINDSTONE RULES
+# ──────────────────────────────────────────────────────────────────────────────
+enchanting:
+  # Master toggle. false = strictly unenchantable plain maces only.
+  allow-enchanting: true
+  # May one mace combine Wind Burst with Density or Breach?
+  allow-wind-burst-with-damage-enchants: true
+  # Stop spite-vanishing of scarce maces (blocks the curse from enchanting, anvils, trades and loot).
+  block-curse-of-vanishing: true
+  # Allow claiming Mending and allow Mending XP repairs on Active Maces.
+  allow-mending-repair: true
+  # Allow repairing an Active Mace with Breeze Rods in an anvil.
+  allow-breeze-rod-anvil-repair: true
+  # Allow combining two maces in an anvil/grindstone; the sacrificed mace frees its slot and claims.
+  allow-mace-combining: true
+  # ALLOW_AND_FREE_SLOT | ALLOW_KEEP_LOCKED | BLOCK_ON_CLAIMED_MACES
+  grindstone-policy: ALLOW_AND_FREE_SLOT
+  # Remove locked / over-cap tracked mace enchants from loot-generated books.
+  strip-locked-enchants-from-loot: true
+  # Remove librarian trades whose result contains a locked tracked mace enchant.
+  enforce-villager-trades: true
+  # Server-wide first-come claim limit per enchant:
+  # -1 = unlimited claims, 0 = banned, X = only X Active Maces may claim this enchant.
+  quotas:
+    density: 1
+    breach: 1
+    wind_burst: 1
+    mending: 2
+    unbreaking: 2
+    fire_aspect: 1
+    smite: 1
+    bane_of_arthropods: 1
+    curse_of_vanishing: 1
+  # Maximum level allowed on a mace or generated book. 0 = enchant disabled.
+  max-levels:
+    density: 3
+    breach: 2
+    wind_burst: 1
+    mending: 1
+    unbreaking: 3
+    fire_aspect: 2
+    smite: 5
+    bane_of_arthropods: 5
+    curse_of_vanishing: 1
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 3) STRICT STORAGE MODES, ANTI-HOARDING & COMMAND BLOCKING
+# ──────────────────────────────────────────────────────────────────────────────
+storage:
+  # INVENTORY_ONLY | ENDER_CHEST_ONLY | WORLD_CHESTS_ONLY | UNRESTRICTED | CUSTOM
+  # Choosing a preset mode in the GUI rewrites every container toggle below to match.
+  policy: INVENTORY_ONLY
+  containers:
+    ender-chests: false
+    shulker-boxes: false
+    bundles: false
+    chests: false
+    trapped-chests: false
+    barrels: false
+    hoppers: false
+    droppers-dispensers: false
+    auto-crafters: false
+    item-frames: false
+    armor-stands: false
+    decorated-pots: false
+    # 1.21.9+ / 26.x forward-compatible shelf guard (materials ending in _SHELF).
+    wooden-shelves: false
+    # 1.21.9+ / 26.x forward-compatible copper chest guard (all oxidation/waxed variants).
+    copper-chests: false
+    minecarts: false
+    chest-boats: false
+    donkey-mule-llama: false
+  # Workstation whitelist: allow opening these while carrying a mace even in strict modes.
+  workstations:
+    anvil: true
+    enchanting-table: true
+    grindstone: true
+    smithing-table: true
+  # Mob pickup guards: false = block that mob from picking up dropped Active Maces.
+  mob-pickup:
+    zombies: false
+    piglins: false
+    foxes: false
+    allays: false
+    copper-golems: false
+  # Blocked while carrying an Active Mace. Edit live in the GUI Blocked Commands Manager.
+  blocked-commands-while-carrying:
+    - /ec
+    - /enderchest
+    - /pv
+    - /playervault
+    - /vault
+    - /ah
+    - /auction
+    - /trade
+    - /backpack
+    - /bp
+    - /tpa
+    - /home
+    - /spawn
+    - /warp
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 4) DEATH, DROPPED MACES, COMBAT LOG & OFFLINE INACTIVITY EXPIRY
+# ──────────────────────────────────────────────────────────────────────────────
+death:
+  # DROP | KEEP | DELETE_AND_FREE_SLOT | DIRECT_TO_KILLER
+  on-death-policy: DROP
+  # Under DROP: force maces to drop even when keepInventory is ON (other items remain kept).
+  override-keep-inventory: true
+  # Protect maces from void spite (death or throw into the Void).
+  prevent-void-spite-drop: true
+  # TRANSFER_OR_BOUNCE | BOUNCE_ONLY
+  void-spite-mode: TRANSFER_OR_BOUNCE
+  dropped-mace-glow-enabled: true
+  # Scoreboard team colors: LIGHT_PURPLE, GOLD, AQUA, RED, GREEN, YELLOW, BLUE, WHITE, DARK_PURPLE, DARK_AQUA
+  dropped-mace-glow-color: LIGHT_PURPLE
+  # Same player cannot re-pick a mace for this many seconds after dropping it. 0 = instant.
+  dropped-mace-pickup-cooldown-seconds: 3
+  # true = dropped maces are immune to fire, lava, cactus and explosions. false = hazards destroy them and free the slot.
+  dropped-mace-fire-lava-immune: true
+  # -1 = never despawn, 300 = vanilla five minutes, or any custom number of seconds.
+  dropped-mace-despawn-seconds: 300
+  # Built-in lightweight PvP combat tagger (+ optional CombatLogX detection).
+  combat-log-drop-enabled: true
+  combat-tag-seconds: 15
+  # Offline inactivity expiry: 0 = disabled, otherwise hours without activity.
+  inactivity-expiry-hours: 0
+  # REVOKE_AND_FREE_SLOT | DROP_AT_LAST_LOCATION
+  inactivity-action: REVOKE_AND_FREE_SLOT
+  # Live mace_uuid duplicate detection: removes the second stack, audits, alerts OPs and Discord.
+  anti-dupe-enabled: true
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 5) COMBAT, DAMAGE, FALL PHYSICS & COOLDOWNS
+# ──────────────────────────────────────────────────────────────────────────────
+combat:
+  # Block Mace damage against players completely while keeping PvE mob-smashing intact.
+  disable-pvp-damage: false
+  base-damage-multiplier: 1.0
+  pvp-damage-multiplier: 1.0
+  pve-damage-multiplier: 1.0
+  # Hard HP cap per hit (20.0 HP = 10 hearts). -1 disables.
+  hard-max-damage-cap: 20.0
+  # Anti-one-shot / anti-D-tap floor in hearts. A single hit cannot drop a player below this if they were above it. 0 = off.
+  leave-target-min-hearts: 1.0
+  # Cap effective armor bypass from Breach in percent. 100 leaves Breach uncapped.
+  breach-armor-bypass-cap-percent: 40.0
+  # Cap lethal smash overflow when a Totem of Undying is about to activate.
+  prevent-totem-bypass-overflow: true
+  # Extra damage allowed above the victim's current HP when a Totem pops. 0 = exact lethal (no overflow).
+  totem-overflow-damage-cap: 0.0
+  # Minimum fall distance for a hit to count as a smash (cooldown, AoE, FX, fall reduction).
+  min-fall-distance-for-smash: 1.5
+  # Vertical fall scaling beyond this many blocks is removed from smash damage.
+  max-fall-distance-counted: 8.0
+  # 100 = full vanilla fall negation, 50 = half fall damage, 0 = full fall damage even on a smash.
+  fall-damage-reduction-on-smash-percent: 100.0
+  aoe-knockback-multiplier: 1.0
+  aoe-knockback-radius: 5.0
+  shield-disable-enabled: true
+  shield-disable-seconds: 5.0
+  # Native Player.setCooldown(Material.MACE, ticks) duration. Persists across death, relogs and dimensions. 0 = off.
+  mace-cooldown-seconds: 6.0
+  # SMASH_ONLY | PVP_HITS_ONLY | ALL_HITS
+  mace-cooldown-scope: SMASH_ONLY
+  mace-cooldown-actionbar: true
+  wind-charge-cooldown-seconds: 3.0
+  wind-charge-cooldown-only-with-mace: true
+  # Extra Ender Pearl cooldown while carrying an Active Mace.
+  ender-pearl-cooldown-penalty-seconds: 5.0
+  # Worlds (exact names) where mace crafting is disabled. Manage live in the Recipe & Ritual menu.
+  disabled-crafting-worlds: []
+  # Worlds (exact names) where Active Mace combat is disabled. Manage live in the Combat menu.
+  disabled-combat-worlds: []
+  worldguard:
+    # Enforce the custom StateFlag below when WorldGuard is installed.
+    flag-enabled: true
+    # Registered on startup/reload. Set to DENY in a region to block Active Mace combat.
+    flag-name: allow-active-mace
+    # Region IDs where Active Mace combat is blocked regardless of flag state.
+    blacklisted-regions: []
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 6) DURABILITY, OFFHAND & COMBO COUNTERS
+# ──────────────────────────────────────────────────────────────────────────────
+balance:
+  # Marks Active Maces unbreakable (ItemMeta#setUnbreakable).
+  indestructible-maces: true
+  # Durability drained per smash attack. 1 = vanilla wear, 5 = heavy wear (4 extra durability damage).
+  smash-durability-cost: 1
+  disable-mace-block-breaking: true
+  anti-elytra-swap: true
+  anti-elytra-window-seconds: 5.0
+  anti-riptide-swap: true
+  anti-riptide-window-seconds: 5.0
+  anti-wind-burst-loop: true
+  anti-wind-burst-loop-max-bounces: 2
+  anti-wind-burst-cooldown-seconds: 4.0
+  block-offhand-mace: true
+  block-totem-or-shield-in-offhand-while-wielding: true
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 7) ACQUISITION: HEAVY CORES, OMINOUS VAULTS, CUSTOM 3×3 RECIPE & FORGING RITUAL
+# ──────────────────────────────────────────────────────────────────────────────
+acquisition:
+  # Server-wide Heavy Core cap used by vault drops. -1 = unlimited.
+  heavy-core-max-cap: -1
+  # Replace Heavy Cores in vault loot with vault-fallback-reward once the cap is reached.
+  block-heavy-core-vault-drop-when-capped: true
+  # Format: MATERIAL or MATERIAL:AMOUNT (1-64), or NONE. Example: DIAMOND:2 or NETHERITE_SCRAP:1.
+  vault-fallback-reward: "DIAMOND:2"
+  # -1 = keep vanilla loot table chance. 0.0 = never, 1.0 = always, values between = probability override.
+  ominous-vault-heavy-core-chance-override: -1.0
+  # Removes minecraft:mace so only the custom recipe below remains.
+  disable-vanilla-recipe: true
+  custom-recipe-enabled: true
+  # 3×3 shaped recipe grid (row-major). "EMPTY" = empty slot. Edit live in the Recipe Editor.
+  custom-recipe-grid:
+    - EMPTY
+    - EMPTY
+    - EMPTY
+    - EMPTY
+    - HEAVY_CORE
+    - EMPTY
+    - EMPTY
+    - BREEZE_ROD
+    - EMPTY
+  forging-ritual:
+    # When true, crafting a mace starts a timed ritual with escrowed ingredients.
+    enabled: false
+    duration-seconds: 60
+    # Broadcasts the forge location rounded to the nearest 100 blocks on each axis.
+    broadcast-approx-coords: true
+    cosmetic-lightning: true
+    cancel-on-death-or-damage: true
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 8) HOLDER EFFECTS, IDENTITY, TRACKING, BOSSBAR & BOUNTIES
+# ──────────────────────────────────────────────────────────────────────────────
+effects:
+  # CARRIED = anywhere in inventory | HELD = main hand only.
+  effect-scope: CARRIED
+  # Passive potion effects. amplifier 0 = level I, 1 = level II, 2 = level III...
+  passive:
+    glowing:
+      enabled: false
+      amplifier: 0
+    speed:
+      enabled: false
+      amplifier: 0
+    slowness:
+      enabled: false
+      amplifier: 0
+    strength:
+      enabled: false
+      amplifier: 0
+    weakness:
+      enabled: false
+      amplifier: 0
+    resistance:
+      enabled: false
+      amplifier: 0
+    health-boost:
+      enabled: false
+      amplifier: 0
+    max-health:
+      enabled: false
+      # Direct max-health modifier in hearts. Negative = cursed trade-off, positive = legendary buff.
+      hearts: 0.0
+  holder:
+    colored-nametag: true
+    tier-colors:
+      plain: GRAY
+      density: AQUA
+      breach: RED
+      wind-burst: LIGHT_PURPLE
+    announce-holder-join-leave: true
+    announce-ownership-transfer: true
+    ownership-transfer-template: "{prefix}<white>{player}</white> <gray>is now the holder of</gray> <gradient:#ffcc33:#ff7b00>{tier} Mace #{serial}</gradient> <dark_gray>(was: {previous})</dark_gray>"
+  tracking:
+    # COMPASS | ACTIONBAR | BOTH
+    mode: BOTH
+    update-interval-ticks: 20
+    # Coordinates and compass targets are fuzzed by up to ± this many blocks, rotating every 5 minutes.
+    track-coordinate-fuzz-radius: 150
+    cross-dimension: false
+    no-signal-message: "<gray>No Active Mace signal in this dimension.</gray>"
+    # 0 = off, otherwise every X minutes broadcast each holder's fuzzed coordinates.
+    periodic-coordinate-broadcast-minutes: 0
+    coordinate-broadcast-template: "<gradient:#ffcc33:#ff7b00><bold>MACE SIGNAL</bold></gradient> <gray>»</gray> <white>{holder}</white> <dark_gray>|</dark_gray> <aqua>{world}</aqua> <dark_gray>|</dark_gray> <yellow>{x}, {y}, {z}</yellow> <dark_gray>(±{fuzz})</dark_gray>"
+  bossbar:
+    enabled: true
+    # GLOBAL | PROXIMITY
+    mode: GLOBAL
+    range: 64.0
+    color: LIGHT_PURPLE
+    title: "<gradient:#ffcc33:#ff7b00><bold>ACTIVE MACES</bold></gradient> <dark_gray>»</dark_gray> <white>{holders} holder(s)</white> <gray>| nearest: {nearest}</gray>"
+    # -1 = automatic. Global mode uses holder pressure; proximity mode uses distance.
+    progress: -1.0
+  bounty:
+    enabled: false
+    # VAULT_MONEY | ITEM_REWARD
+    type: ITEM_REWARD
+    vault-base-amount: 500.0
+    vault-per-streak: 250.0
+    item: DIAMOND
+    item-base-amount: 2
+    item-per-streak: 1
+    max-item-amount: 64
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 9) NOTIFICATIONS, AESTHETICS, SMASH FX & DISCORD WEBHOOK
+# ──────────────────────────────────────────────────────────────────────────────
+notifications:
+  # Per-event channels + editable MiniMessage templates. {summary} is a ready plain-text summary.
+  events:
+    forged:
+      chat: true
+      title: true
+      sound: true
+      lightning: false
+      discord: false
+      chat-template: "{prefix}<white>{player}</white> <gray>forged</gray> <gradient:#ffcc33:#ff7b00><bold>{tier} Mace #{serial}</bold></gradient><gray>!</gray>"
+      title-template: "<gradient:#ffcc33:#ff7b00><bold>MACE FORGED</bold></gradient>"
+      discord-template: "**Forged** • {summary}"
+    enchant-claimed:
+      chat: true
+      title: false
+      sound: true
+      lightning: false
+      discord: true
+      chat-template: "{prefix}<white>{player}</white> <gray>claimed</gray> <aqua>{enchant} {level}</aqua> <gray>on Mace</gray> <gold>#{serial}</gold> <dark_gray>({claimed}/{quota})</dark_gray>"
+      title-template: ""
+      discord-template: "**Enchant Claimed** • {summary}"
+    ascension-purge:
+      chat: true
+      title: true
+      sound: true
+      lightning: true
+      discord: true
+      chat-template: "{prefix}<gradient:#ffcc33:#ff0000><bold>ASCENSION PURGE!</bold></gradient> <gray>The legendary maces have ascended and</gray> <red>{purged}</red> <gray>lesser mace(s) shattered!</gray>"
+      title-template: "<gradient:#ffcc33:#ff0000><bold>LEGENDARY ASCENSION</bold></gradient>"
+      discord-template: "**Ascension Purge** • {summary}"
+    destroyed:
+      chat: true
+      title: false
+      sound: true
+      lightning: false
+      discord: false
+      chat-template: "{prefix}<red>Mace #{serial}</red> <gray>was destroyed</gray> <dark_gray>({reason})</dark_gray><gray>. A slot has opened.</gray>"
+      title-template: ""
+      discord-template: "**Destroyed** • {summary}"
+    stolen-on-kill:
+      chat: true
+      title: false
+      sound: true
+      lightning: false
+      discord: true
+      chat-template: "{prefix}<white>{player}</white> <gray>took</gray> <gradient:#ffcc33:#ff7b00>Mace #{serial}</gradient> <gray>from</gray> <white>{victim}</white><gray>!</gray>"
+      title-template: ""
+      discord-template: "**Stolen on Kill** • {summary}"
+    holder-join-leave:
+      chat: true
+      title: false
+      sound: false
+      lightning: false
+      discord: false
+      chat-template: "{prefix}<white>{player}</white> <gray>{action} carrying</gray> <gradient:#ffcc33:#ff7b00>{tier} Mace #{serial}</gradient><gray>.</gray>"
+      title-template: ""
+      discord-template: "**Holder Join / Leave** • {summary}"
+    expired:
+      chat: true
+      title: false
+      sound: true
+      lightning: false
+      discord: true
+      chat-template: "{prefix}<yellow>Mace #{serial}</yellow> <gray>expired after inactivity from</gray> <white>{player}</white><gray>.</gray>"
+      title-template: ""
+      discord-template: "**Expired** • {summary}"
+    dupe-alert:
+      chat: true
+      title: true
+      sound: true
+      lightning: false
+      discord: true
+      chat-template: "{prefix}<dark_red><bold>DUPE DETECTED!</bold></dark_red> <gray>Removed a duplicate of Mace</gray> <gold>#{serial}</gold> <gray>from</gray> <white>{player}</white><gray>.</gray>"
+      title-template: "<dark_red><bold>DUPE DETECTED</bold></dark_red>"
+      discord-template: "**Dupe Alert** • {summary}"
+    bounty-claimed:
+      chat: true
+      title: true
+      sound: true
+      lightning: false
+      discord: true
+      chat-template: "{prefix}<white>{player}</white> <gray>claimed the</gray> <gold>{reward}</gold> <gray>bounty on</gray> <white>{victim}</white><gray>!</gray>"
+      title-template: "<gold><bold>BOUNTY CLAIMED</bold></gold>"
+      discord-template: "**Bounty Claimed** • {summary}"
+  item:
+    # MiniMessage item display name. Placeholders: {serial} {tier} {tier_badge} {forger} {holder}
+    # {kills} {kill_streak} {best_smash} {enchants} {uuid_short} {state}
+    name-template: "<gradient:#ffcc33:#ff7b00><bold>{tier_badge} MACE</bold></gradient> <dark_gray>#{serial}</dark_gray>"
+    show-stat-lore: true
+    stat-lore:
+      - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━"
+      - "<gray>Tier: {tier_badge}"
+      - "<gray>Serial: <white>#{serial}</white>"
+      - "<gray>Forged by: <white>{forger}</white>"
+      - "<gray>Holder: <white>{holder}</white>"
+      - "<gray>PvP Kills: <red>{kills}</red> <dark_gray>|</dark_gray> <gray>Streak: <gold>{kill_streak}</gold>"
+      - "<gray>Best Smash: <yellow>{best_smash} HP</yellow>"
+      - "<gray>Claims: <aqua>{enchants}</aqua>"
+      - "<dark_gray>━━━━━━━━━━━━━━━━━━━━━━━━"
+    badges:
+      plain: "<gray>PLAIN</gray>"
+      density: "<aqua>DENSITY</aqua>"
+      breach: "<red>BREACH</red>"
+      wind-burst: "<light_purple>WIND BURST</light_purple>"
+    custom-model-data:
+      plain: 0
+      density: 0
+      breach: 0
+      wind-burst: 0
+  smash-fx:
+    particle-enabled: true
+    # GUST_EMITTER_LARGE, SONIC_BOOM, SOUL_FIRE_FLAME, CRIT and any valid Bukkit Particle name.
+    particle: GUST_EMITTER_LARGE
+    particle-count: 24
+    sound-enabled: true
+    sound: "minecraft:item.mace.smash_ground_heavy"
+    sound-pitch: 1.0
+    lethal-smash-lightning: true
+  discord:
+    # Paste a Discord channel webhook URL in the GUI and press "Send Test Webhook".
+    webhook-url: ""
+    username: "Active Maces"
+    avatar-url: ""
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 10) PLAYER CODEX
+# ──────────────────────────────────────────────────────────────────────────────
+codex:
+  # When true, non-admins running /activemaces open the read-only Player Mace Codex 6×9 GUI.
+  player-codex-enabled: true
