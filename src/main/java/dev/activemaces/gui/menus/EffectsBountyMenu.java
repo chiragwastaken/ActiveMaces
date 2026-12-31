@@ -25,12 +25,12 @@ import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 
 /**
- * Menu 9 â€” Holder Effects, Nametags, Tracking, BossBar & Bounties.
+ * Menu 9 — Holder Effects, Nametags, Tracking, BossBar & Bounties.
  */
 public final class EffectsBountyMenu extends AbstractDoubleChestMenu {
 
     public EffectsBountyMenu(ActiveMacesPlugin plugin, Player viewer) {
-        super(plugin, viewer, "<gradient:#5eead4:#0d9488><bold>Holder Effects</bold></gradient> <dark_gray>Â»</dark_gray> <white>Nametags, Tracking & Bounties</white>");
+        super(plugin, viewer, "<gradient:#5eead4:#0d9488><bold>Holder Effects</bold></gradient> <dark_gray>»</dark_gray> <white>Nametags, Tracking & Bounties</white>");
     }
 
     @Override
@@ -146,7 +146,7 @@ public final class EffectsBountyMenu extends AbstractDoubleChestMenu {
 
         items.add(GuiWidgets.number(this, "Track Coordinate Fuzz Radius", Material.COMPASS, e.trackCoordinateFuzzRadius,
                 10, 100, 150, 0, 5000, false, false, " blocks", "Unlimited", "Exact coordinates",
-                List.of("<gray>Coordinates and compass targets are fuzzed by up to Â± this", "<gray>many blocks, rotating every five minutes.", "<gray>0 reveals exact coordinates."),
+                List.of("<gray>Coordinates and compass targets are fuzzed by up to ± this", "<gray>many blocks, rotating every five minutes.", "<gray>0 reveals exact coordinates."),
                 value -> plugin.config().update(x -> x.effects.trackCoordinateFuzzRadius = (int) value)));
 
         items.add(GuiWidgets.toggle(this, "Track Cross-Dimension", Material.ENDER_EYE, e.trackCrossDimension,
@@ -199,7 +199,7 @@ public final class EffectsBountyMenu extends AbstractDoubleChestMenu {
                 }));
         items.add(GuiWidgets.number(this, "BossBar Progress Override", Material.EXPERIENCE_BOTTLE, e.bossBarProgress,
                 0.05, 0.25, -1.0, 0.0, 1.0, true, true, "", "Auto (holder pressure)", "0%",
-                List.of("<gray>-1 = automatic: global mode uses holder pressure,", "<gray>proximity mode uses distance to the nearest holder.", "<gray>0.0â€“1.0 fixes the bar progress."),
+                List.of("<gray>-1 = automatic: global mode uses holder pressure,", "<gray>proximity mode uses distance to the nearest holder.", "<gray>0.0–1.0 fixes the bar progress."),
                 value -> plugin.config().update(x -> x.effects.bossBarProgress = value)));
 
         // ---- Bounties ----
@@ -248,7 +248,7 @@ public final class EffectsBountyMenu extends AbstractDoubleChestMenu {
 
     private GuiItem amplifier(String label, Material icon, int current, DoubleConsumer setter) {
         return GuiWidgets.number(this, label, icon, current, 1, 2, 0, 0, 10, false, false, "", "Unlimited", "Level I (amp 0)",
-                List.of("<gray>Potion amplifier: 0 = level I, 1 = level II, 2 = level III, â€¦"),
+                List.of("<gray>Potion amplifier: 0 = level I, 1 = level II, 2 = level III, …"),
                 setter);
     }
 
@@ -265,7 +265,7 @@ public final class EffectsBountyMenu extends AbstractDoubleChestMenu {
         String preview = current == null ? "" : current;
         if (preview.length() > 62) preview = preview.substring(0, 59) + "...";
         lines.add("<gray>Current: <white>" + Text.safe(preview) + "</white>");
-        lines.add("<yellow>Left-Click <dark_gray>Â»</dark_gray> <gray>Edit via chat input</gray>");
+        lines.add("<yellow>Left-Click <dark_gray>»</dark_gray> <gray>Edit via chat input</gray>");
         return GuiItem.of(ItemBuilder.of(icon).name("<white><bold>" + label + "</bold></white>").lore(lines).build(),
                 ctx -> plugin.chatInput().request(ctx.player(), prompt, handler));
     }

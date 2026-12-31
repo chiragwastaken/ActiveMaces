@@ -67,6 +67,7 @@ public final class EnchantRestrictionListener implements Listener {
         }
         MaceRecord record = item.getType() == Material.MACE ? tracker.recordForStack(item) : null;
         EnumMap<MaceEnchant, Integer> actual = plugin.scarcity().trackedLevels(item);
+        boolean bypass = plugin.scarcity().canBypass(player);
 
         EnchantmentOffer[] offers = event.getOffers();
         boolean any = false;
@@ -78,7 +79,7 @@ public final class EnchantRestrictionListener implements Listener {
                 any = true;
                 continue;
             }
-            if (!isNewOrRepeatClaimAllowed(me, offer.getEnchantmentLevel(), record, actual, cfg, 0, item.getType() == Material.MACE)) {
+            if (!isNewOrRepeatClaimAllowed(me, offer.getEnchantmentLevel(), record, actual, cfg, 0, item.getType() == Material.MACE, bypass)) {
                 offers[index] = null;
             } else {
                 any = true;
@@ -101,6 +102,7 @@ public final class EnchantRestrictionListener implements Listener {
         MaceRecord record = item.getType() == Material.MACE ? tracker.recordForStack(item) : null;
         EnumMap<MaceEnchant, Integer> actual = plugin.scarcity().trackedLevels(item);
         boolean mace = item.getType() == Material.MACE;
+        boolean bypass = plugin.scarcity().canBypass(player);
 
         List<String> blocked = new ArrayList<>();
         var iterator = event.getEnchantsToAdd().entrySet().iterator();
@@ -109,7 +111,7 @@ public final class EnchantRestrictionListener implements Listener {
             MaceEnchant me = MaceEnchant.fromBukkit(entry.getKey());
             if (me == null) continue;
             int level = entry.getValue();
-            if (!isNewOrRepeatClaimAllowed(me, level, record, actual, cfg, 0, mace)) {
+            if (!isNewOrRepeatClaimAllowed(me, level, record, actual, cfg, 0, mace, bypass)) {
                 blocked.add(me.display() + " " + MaceTracker.roman(level));
                 iterator.remove();
             } else {
@@ -164,12 +166,10 @@ public final class EnchantRestrictionListener implements Listener {
         ItemStack second = inventory.getItem(1);
         ActiveMacesConfig cfg = plugin.config().get();
         Material type = result.getType();
+        Player anvilViewer = event.getView().getPlayer() instanceof Player player ? player : null;
+        boolean bypass = anvilViewer != null && plugin.scarcity().canBypass(anvilViewer);
 
         if (type == Material.MACE) {
-            if (!cfg.enchanting.allowEnchanting) {
-                event.setResult(null);
-                return;
-            }
             MaceRecord baseRecord = tracker.recordForStack(base);
             MaceRecord secondRecord = tracker.recordForStack(second);
             boolean baseIsMace = base != null && base.getType() == Material.MACE;
@@ -182,7 +182,7 @@ public final class EnchantRestrictionListener implements Listener {
                 event.setResult(null);
                 return;
             }
-            if (!validateMaceResult(result, base, baseRecord, secondRecord, cfg)) {
+            if (!validateMaceResult(result, base, baseRecord, secondRecord, cfg, bypass)) {
                 event.setResult(null);
             }
             return;
@@ -199,7 +199,7 @@ public final class EnchantRestrictionListener implements Listener {
                 int level = entry.getValue();
                 int cap = cfg.enchanting.maxLevels.getOrDefault(me, me.defaultMaxLevel());
                 boolean locked = plugin.scarcity().isEnchantLocked(me, cfg);
-                if (locked || cap <= 0 || level > cap
+                if ((locked && !bypass) || cap <= 0 || level > cap
                         || (me == MaceEnchant.CURSE_OF_VANISHING && cfg.enchanting.blockCurseOfVanishing)
                         || (me == MaceEnchant.MENDING && !cfg.enchanting.allowMendingRepair)) {
                     event.setResult(null);
@@ -209,7 +209,8 @@ public final class EnchantRestrictionListener implements Listener {
         }
     }
 
-    private boolean validateMaceResult(ItemStack result, ItemStack base, MaceRecord baseRecord, MaceRecord secondRecord, ActiveMacesConfig cfg) {
+    private boolean validateMaceResult(ItemStack result, ItemStack base, MaceRecord baseRecord, MaceRecord secondRecord,
+                                       ActiveMacesConfig cfg, boolean bypass) {
         int subtractSecond = 0;
         EnumMap<MaceEnchant, Integer> baseActual = plugin.scarcity().trackedLevels(base);
         // Exclusivity.
@@ -229,14 +230,17 @@ public final class EnchantRestrictionListener implements Listener {
             if (me == MaceEnchant.CURSE_OF_VANISHING && cfg.enchanting.blockCurseOfVanishing && !baseAlreadyClaimed) return false;
             if (me == MaceEnchant.MENDING && !cfg.enchanting.allowMendingRepair && !baseAlreadyClaimed) return false;
             if (baseAlreadyClaimed) continue;
+            if (!cfg.enchanting.allowEnchanting) return false;
 
             // New claim on the result: account for the sacrificed second mace's claims being freed.
-            int quota = cfg.enchanting.quotas.getOrDefault(me, me.defaultQuota());
-            if (quota == 0) return false;
-            if (quota > 0) {
-                int effectiveClaimed = plugin.scarcity().claimedCount(me);
-                if (secondRecord != null && secondRecord.isActive() && secondRecord.claims.contains(me)) effectiveClaimed--;
-                if (effectiveClaimed >= quota) return false;
+            if (!bypass) {
+                int quota = cfg.enchanting.quotas.getOrDefault(me, me.defaultQuota());
+                if (quota == 0) return false;
+                if (quota > 0) {
+                    int effectiveClaimed = plugin.scarcity().claimedCount(me);
+                    if (secondRecord != null && secondRecord.isActive() && secondRecord.claims.contains(me)) effectiveClaimed--;
+                    if (effectiveClaimed >= quota) return false;
+                }
             }
             if (me == MaceEnchant.WIND_BURST && !cfg.enchanting.allowWindBurstWithDamageEnchants) {
                 if ((baseRecord != null && (baseRecord.claims.contains(MaceEnchant.DENSITY) || baseRecord.claims.contains(MaceEnchant.BREACH)))
@@ -284,6 +288,15 @@ public final class EnchantRestrictionListener implements Listener {
         if (dev.activemaces.storage.StorageRestrictionManager.isPluginGui(top)) return;
         if (event.getRawSlot() != 2) return;
         InventoryType type = top.getType();
+        ActiveMacesConfig cfg = plugin.config().get();
+        if (type == InventoryType.MERCHANT) {
+            if (cfg.enchanting.enforceVillagerTrades && !plugin.scarcity().canBypass(player)
+                    && hasLockedTrackedEnchant(event.getCurrentItem(), cfg)) {
+                event.setCancelled(true);
+                player.sendActionBar(Text.parse(cfg.prefix + "<red>That villager trade is locked by the server enchantment quotas.</red>"));
+            }
+            return;
+        }
         if (type != InventoryType.ANVIL && type != InventoryType.GRINDSTONE) return;
         ItemStack second = top.getItem(1);
         MaceRecord secondRecord = tracker.recordForStack(second);
@@ -301,7 +314,7 @@ public final class EnchantRestrictionListener implements Listener {
             });
         }
         if (type == InventoryType.GRINDSTONE
-                && plugin.config().get().enchanting.grindstonePolicy == GrindstonePolicy.ALLOW_AND_FREE_SLOT) {
+                && cfg.enchanting.grindstonePolicy == GrindstonePolicy.ALLOW_AND_FREE_SLOT) {
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 if (player.isOnline()) plugin.scarcity().applyGrindstoneFreedom(player);
             });
@@ -370,7 +383,7 @@ public final class EnchantRestrictionListener implements Listener {
      * subtractSecond frees claims held by a sacrificed second mace (0 for enchanting tables).
      */
     private boolean isNewOrRepeatClaimAllowed(MaceEnchant me, int level, MaceRecord record, Map<MaceEnchant, Integer> actual,
-                                              ActiveMacesConfig cfg, int subtractSecond, boolean mace) {
+                                              ActiveMacesConfig cfg, int subtractSecond, boolean mace, boolean bypass) {
         if (!cfg.enchanting.allowEnchanting) return false;
         int cap = cfg.enchanting.maxLevels.getOrDefault(me, me.defaultMaxLevel());
         if (cap <= 0 || level <= 0 || level > cap) return false;
@@ -387,9 +400,11 @@ public final class EnchantRestrictionListener implements Listener {
                 return false;
             }
         }
-        int quota = cfg.enchanting.quotas.getOrDefault(me, me.defaultQuota());
-        if (quota == 0) return false;
-        if (quota > 0 && plugin.scarcity().claimedCount(me) - subtractSecond >= quota) return false;
+        if (!bypass) {
+            int quota = cfg.enchanting.quotas.getOrDefault(me, me.defaultQuota());
+            if (quota == 0) return false;
+            if (quota > 0 && plugin.scarcity().claimedCount(me) - subtractSecond >= quota) return false;
+        }
         return true;
     }
 

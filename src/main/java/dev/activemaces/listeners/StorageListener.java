@@ -1,6 +1,7 @@
 package dev.activemaces.listeners;
 
 import dev.activemaces.ActiveMacesPlugin;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -35,7 +36,8 @@ public final class StorageListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrag(InventoryDragEvent event) {
-        plugin.storage().handleDrag(event);
+        if (plugin.combat() != null) plugin.combat().handleOffhandDrag(event);
+        if (!event.isCancelled()) plugin.storage().handleDrag(event);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -43,10 +45,14 @@ public final class StorageListener implements Listener {
         plugin.storage().handleMoveItem(event);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
-        plugin.storage().handleInteract(event);
-        if (!event.isCancelled() && plugin.combat() != null) plugin.combat().handleWindCharge(event);
+        // RIGHT_CLICK_AIR reports isCancelled() == true because no block was clicked, so use
+        // useInteractedBlock()/useItemInHand() instead of ignoreCancelled/isCancelled here.
+        if (event.useInteractedBlock() != Event.Result.DENY) {
+            plugin.storage().handleInteract(event);
+        }
+        if (plugin.combat() != null) plugin.combat().handleWindCharge(event);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

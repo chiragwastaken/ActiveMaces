@@ -52,7 +52,7 @@ Click any image for the full 1920x1080 PNG. Full-size screenshots with feature w
 
 ## Installation
 
-1. Drop `ActiveMaces-1.1.0.jar` into your server's `plugins/` folder.
+1. Drop `ActiveMaces-1.2.0.jar` into your server's `plugins/` folder.
 2. Start **Paper** or a Paper-compatible fork on the Java version it requires.
 3. Run `/am` in-game as an operator, or `/am update status` from console.
 4. Everything starts with the **Strict 2-Mace Ascension Purge** ruleset:
@@ -110,7 +110,7 @@ Generated helpers and logs live in `plugins/ActiveMaces/update/` (`apply-update.
 Tagging a version triggers the `Release` workflow, which builds the jar with the tag version and uploads it to GitHub Releases. Every running server with auto-update enabled will pick it up on its next check:
 
 ```bash
-# 1. Bump the default version in build.gradle.kts (currently 1.1.0) and update CHANGELOG.md
+# 1. Bump the default version in build.gradle.kts (currently 1.2.0) and update CHANGELOG.md
 # 2. Commit and push, then create and push a version tag:
 git tag -a v1.2.0 -m "ActiveMaces 1.2.0"
 git push origin main
@@ -184,7 +184,7 @@ Every screen uses the same layout: styled header bar (slots 0–8, banner at 4),
 | 9 | **Holder Effects, Tracking & Bounties** (`EffectsBountyMenu`, paginated) | Carried vs held scope, eight passive effects, colored nametag + four tier colors, join/leave and ownership announcements + template, `/am track` mode/interval/fuzz/cross-dimension/no-signal message, periodic coordinate broadcast + template, BossBar mode/range/color/title/progress, Vault or item bounties with streak scaling. |
 | 10 | **Broadcasts, Aesthetics & Discord** (`NotificationsMenu` + editors) | 9 event cards, each opening an editor for Chat/Title/Sound/Lightning/Discord toggles and three MiniMessage templates; Appearance & FX editor for display name, live stat lore, tier badges, CustomModelData, smash particle/sound/pitch and lethal lightning; Discord editor with URL, username, avatar and **Send Test Webhook**; global message prefix editor. |
 | 11 | **Active & Dropped Maces Registry** (`RegistryMenu`, `MaceInspectorMenu`, `AuditLogMenu`) | Persistent tabs `ACTIVE`, `DROPPED IN WORLD`, `REVOKED / EXPIRED`, `DESTROYED`, `ALL`, plus `View Audit Log`. Left-Click teleports, Right-Click opens the Inspector (record, history, strip enchants, change owner, mint replacement, teleport, revoke), Shift+Right-Click opens the 2-step Confirm Revoke modal. Paginated Audit Log browser. |
-| 12 | **Presets & System** (`PresetsSystemMenu`) | Five built-in presets with confirmation, custom snapshot save/apply/delete via SQLite, SQLite snapshot export, **Plugin Updates & Auto-Restart** entry, and the Player Read-Only Codex toggle. |
+| 12 | **Presets & System** (`PresetsSystemMenu`) | Six built-in presets with confirmation, custom snapshot save/apply/delete via SQLite, SQLite snapshot export, **Plugin Updates & Auto-Restart** entry, and the Player Read-Only Codex toggle. |
 | + | **Updates & Auto-Restart** (`UpdateMenu`) | Live update status, check interval, toggles, restart mode, empty-window timings, maintenance window, restart command, repository/feed URL, Check Now, Apply when empty, Force Apply & Restart, Cancel, detected launch preview. |
 
 **Other 6×9 screens:** Confirm modal, read-only Player Codex (and admin preview), per-event Notification editor, Appearance & Smash FX editor, Discord editor, and reusable list editors.
@@ -288,7 +288,7 @@ Offline player `.dat` files are **never** modified. For offline `DROP_AT_LAST_LO
 4. Ascension Purge notification fires (chat, title, sound, optional cosmetic lightning, optional Discord).
 5. Crafting is locked while all trigger quotas remain full. Destroying, expiring or revoking any trigger mace immediately frees its quota and reopens crafting.
 
-**Destruction detection**: permanent item loss via lava/fire/cactus/explosion (`EntityDamageEvent` on Item), item despawn timer, `PlayerItemBreakEvent`, extra smash durability wear and `/am revoke` all mark the mace `DESTROYED`, free global + enchant slots and notify players.
+**Destruction detection**: permanent item loss via lava/fire/cactus/explosion (`EntityDamageEvent` on Item), item despawn timer, `PlayerItemBreakEvent`, extra smash durability wear and durability break all mark the mace `DESTROYED`, free global + enchant slots and notify players. `/am revoke` marks the mace `REVOKED` and frees its slot/claims immediately.
 
 ### 3. Storage Modes & Anti-Hoarding
 
@@ -300,7 +300,7 @@ Offline player `.dat` files are **never** modified. For offline `DROP_AT_LAST_LO
 | `UNRESTRICTED` | Every supported container enabled. |
 | `CUSTOM` | Uses the individual toggles. Editing any granular toggle switches the policy to `CUSTOM`. |
 
-Granular coverage: Ender Chests, Shulker Boxes (including moving a Shulker that contains a Mace), Bundles, Chests, Trapped Chests, Copper Chests (1.21.9+), Barrels, Hoppers, Droppers/Dispensers, Auto-Crafters (plus Heavy Core insertion and `CrafterCraftEvent`), Item/Glow Item Frames, Armor Stands, Decorated Pots, Wooden Shelves (1.21.9+), Minecarts, Chest Boats and Donkey/Mule/Llama inventories. Workstations (Anvil, Enchanting Table, Grindstone, Smithing Table) are independently whitelisted. Mob pickup can be blocked for Zombies, Piglins, Foxes, Allays and Copper Golems (1.21.9+).
+Granular coverage: Ender Chests, Shulker Boxes (including moving a Shulker that contains a Mace), Bundles (including 1.21.4+ colored bundles), Chests, Trapped Chests, Copper Chests (1.21.9+), Barrels, Hoppers, Droppers/Dispensers, Auto-Crafters (plus Heavy Core insertion and `CrafterCraftEvent`), Item/Glow Item Frames, Armor Stands, Decorated Pots, Wooden Shelves (1.21.9+), Minecarts, Chest Boats and Donkey/Mule/Llama inventories. Workstations (Anvil, Enchanting Table, Grindstone, Smithing Table) are independently whitelisted. Mob pickup can be blocked for Zombies, Piglins, Foxes, Allays and Copper Golems (1.21.9+).
 
 Guard paths include `InventoryOpenEvent`, `InventoryClickEvent` (normal, shift `MOVE_TO_OTHER_INVENTORY`, `HOTBAR_SWAP`/number key, offhand swap, collect-to-cursor), `InventoryDragEvent`, `InventoryMoveItemEvent`, `PlayerInteractEvent`, `PlayerInteractEntityEvent`, `BlockPlaceEvent`, `EntityPickupItemEvent`, `CrafterCraftEvent` and `PlayerCommandPreprocessEvent`.
 
@@ -360,6 +360,7 @@ Each event supports Chat, Title, Sound, Lightning and Discord toggles plus Chat/
 
 | Preset | Summary |
 |---|---|
+| **Density I + Breach I Only** | Total 2, plain 1, per-player 1; quotas 1 Density I and 1 Breach I, every other enchant banned (quota 0, max level 0); combining OFF; Ascension Purge ON with Density + Breach triggers; `INVENTORY_ONLY`; `DROP` death with keepInventory override. Once both quotas fill, only one Density I mace and one Breach I mace remain. |
 | **Strict 2-Mace Ascension Purge** | Total 2, plain 4, per-player 1; 1 Density + 1 Breach trigger purge; `INVENTORY_ONLY`; `DROP` death with keepInventory override; default blocked commands including `/ec`, `/pv`, `/ah`. |
 | **4 Plain Maces Only** | Total 4, plain 4, per-player 1; enchanting OFF; `WORLD_CHESTS_ONLY`; purge OFF. |
 | **OneMace Hardcore SMP** | Total 1, plain 1, per-player 1; `INVENTORY_ONLY`; Glowing ON; Locator Compass + ActionBar ON; dropped glow ON; item bounty ON (5 Diamonds + 2/streak, max 64). |
@@ -415,7 +416,7 @@ Requirements: **JDK 21** (for the release jar). JDK 25 is only needed if you wan
 # Windows: gradlew.bat clean build
 ```
 
-Output: `build/libs/ActiveMaces-1.1.0.jar` (SQLite JDBC + native drivers bundled; Paper supplies slf4j).
+Output: `build/libs/ActiveMaces-1.2.0.jar` (SQLite JDBC + native drivers bundled; Paper supplies slf4j).
 
 Build properties:
 

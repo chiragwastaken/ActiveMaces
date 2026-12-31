@@ -322,8 +322,9 @@ public final class RecipeRitualManager {
             return;
         }
         ActiveMacesConfig cfg = plugin.config().get();
+        String ritualWorld = ritual.location.getWorld() == null ? "unknown" : ritual.location.getWorld().getName();
         plugin.database().addAudit("RITUAL_COMPLETED", player.getName(), result.record().maceUuid,
-                "Forging ritual completed at " + ritual.location.getWorld().getName() + " " + ritual.location.getBlockX() + "," + ritual.location.getBlockY() + "," + ritual.location.getBlockZ());
+                "Forging ritual completed at " + ritualWorld + " " + ritual.location.getBlockX() + "," + ritual.location.getBlockY() + "," + ritual.location.getBlockZ());
         player.showTitle(Title.title(
                 Text.parse("<gradient:#ffcc33:#ff7b00><bold>MACE FORGED</bold></gradient>"),
                 Text.parse("<gray>Mace <gold>#" + result.record().serialNumber + "</gold> rises from the forge.</gray>"),

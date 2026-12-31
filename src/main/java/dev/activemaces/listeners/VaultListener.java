@@ -8,6 +8,7 @@ import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -57,6 +58,8 @@ public final class VaultListener implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             count += countIn(player.getInventory());
             count += countIn(player.getEnderChest());
+            ItemStack cursor = player.getItemOnCursor();
+            if (cursor != null && cursor.getType() == Material.HEAVY_CORE) count += cursor.getAmount();
         }
         for (World world : Bukkit.getWorlds()) {
             for (Item item : world.getEntitiesByClass(Item.class)) {
@@ -66,8 +69,16 @@ public final class VaultListener implements Listener {
                 for (BlockState state : chunk.getTileEntities()) {
                     if (state instanceof InventoryHolder holder) {
                         Inventory inventory = holder.getInventory();
-                        if (visited.add(inventory)) count += countIn(inventory);
+                        if (inventory != null && visited.add(inventory)) count += countIn(inventory);
                     }
+                }
+            }
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof Player || !(entity instanceof InventoryHolder holder)) continue;
+                try {
+                    Inventory inventory = holder.getInventory();
+                    if (inventory != null && visited.add(inventory)) count += countIn(inventory);
+                } catch (Exception ignored) {
                 }
             }
         }
@@ -138,20 +149,17 @@ public final class VaultListener implements Listener {
             }
         }
 
-        // Heavy Core cap / fallback replacement.
+        // Heavy Core cap / fallback replacement. Capped Heavy Cores are always removed,
+        // including when the fallback reward is configured as NONE.
         if (capped && acq.blockHeavyCoreVaultDropWhenCapped) {
             List<ItemStack> replacement = new ArrayList<>();
             for (ItemStack stack : loot) {
-                if (stack != null && stack.getType() == Material.HEAVY_CORE) {
-                    if (fallback != null) replacement.add(fallback.clone());
+                if (stack != null && stack.getType() == Material.HEAVY_CORE && fallback != null) {
+                    replacement.add(fallback.clone());
                 }
             }
-            if (!replacement.isEmpty()) {
-                loot.removeIf(stack -> stack != null && stack.getType() == Material.HEAVY_CORE);
-                loot.addAll(replacement);
-            } else if (fallback != null) {
-                loot.removeIf(stack -> stack != null && stack.getType() == Material.HEAVY_CORE);
-            }
+            loot.removeIf(stack -> stack != null && stack.getType() == Material.HEAVY_CORE);
+            loot.addAll(replacement);
         }
         event.setLoot(loot);
     }
@@ -188,8 +196,7 @@ public final class VaultListener implements Listener {
             }
             if (hide) {
                 ItemStack fallback = fallbackItem(cfg);
-                Object replacement = fallback == null ? new ItemStack(Material.DIAMOND, 1) : fallback;
-                rawEvent.getClass().getMethod("setDisplayItem", ItemStack.class).invoke(rawEvent, replacement);
+                rawEvent.getClass().getMethod("setDisplayItem", ItemStack.class).invoke(rawEvent, (Object) fallback);
             }
         } catch (Throwable ignored) {
             // Display mirroring is best-effort; real loot is enforced in LootGenerateEvent.

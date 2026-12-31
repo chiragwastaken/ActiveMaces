@@ -252,6 +252,10 @@ public final class UpdateService {
                     statusMessage = "Idle";
                     return;
                 }
+                if (sha != null && !sha.isBlank() && !sha.equalsIgnoreCase(sha256(jar))) {
+                    throw new IOException("Staged jar SHA-256 hash no longer matches the marker");
+                }
+                validatePluginJar(jar, version);
                 staged = new StagedUpdate(version, tag, asset, url, sha, releaseUrl, stagedAt, jar);
                 latestVersion = version;
                 latestTag = tag;
@@ -1149,7 +1153,11 @@ public final class UpdateService {
         }
         s.append("Remove-Item -LiteralPath $PSCommandPath -Force\r\n");
         if (launch != null) {
-            s.append("if (Test-Path -LiteralPath ").append(psQuote(target.toString())).append(") {\r\n");
+            if (target != null) {
+                s.append("if (Test-Path -LiteralPath ").append(psQuote(target.toString())).append(") {\r\n");
+            } else {
+                s.append("if ($true) {\r\n");
+            }
             s.append("  Start-Process -FilePath ").append(psQuote(launch.exe));
             if (!launch.args.isEmpty()) {
                 s.append(" -ArgumentList @(");

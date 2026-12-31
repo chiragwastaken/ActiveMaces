@@ -190,7 +190,10 @@ public final class ActiveMacesPlugin extends JavaPlugin {
         if (hooks != null) hooks.reloadWorldGuard();
         if (vaultListener != null) vaultListener.invalidateCache();
         if (effectsBounty != null) effectsBounty.refreshAfterReload();
-        if (tracker != null) tracker.refreshOnlineItemsLater();
+        if (tracker != null) {
+            tracker.refreshOnlineItemsLater();
+            tracker.rescanOnlinePlayersLater();
+        }
         if (scarcity != null) scarcity.scheduleAscensionCheck();
         if (updateService != null) updateService.onConfigChanged();
         if (guiManager != null) {

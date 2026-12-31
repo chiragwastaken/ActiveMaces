@@ -260,14 +260,15 @@ public final class HolderEffectBountyManager {
             double nearestDistance = Double.MAX_VALUE;
             boolean nearestSameWorld = false;
             for (Player holder : holders) {
-                double distance = holder.getLocation().distance(viewer.getLocation());
-                if (e.bossBarMode == dev.activemaces.config.ConfigEnums.BossBarMode.PROXIMITY) {
-                    if (!holder.getWorld().equals(viewer.getWorld()) || distance > e.bossBarRange) continue;
-                }
                 boolean sameWorld = holder.getWorld().equals(viewer.getWorld());
+                // Never call Location#distance across worlds: Paper throws IllegalArgumentException.
+                double distance = sameWorld ? holder.getLocation().distance(viewer.getLocation()) : Double.MAX_VALUE;
+                if (e.bossBarMode == dev.activemaces.config.ConfigEnums.BossBarMode.PROXIMITY) {
+                    if (!sameWorld || distance > e.bossBarRange) continue;
+                }
                 if (nearestHolder == null || (sameWorld && !nearestSameWorld) || (sameWorld == nearestSameWorld && distance < nearestDistance)) {
                     nearestHolder = holder;
-                    nearestDistance = sameWorld ? distance : Double.MAX_VALUE;
+                    nearestDistance = distance;
                     nearestSameWorld = sameWorld;
                 }
             }
@@ -287,8 +288,8 @@ public final class HolderEffectBountyManager {
             Map<String, String> placeholders = new LinkedHashMap<>();
             placeholders.put("holders", Integer.toString(holders.size()));
             placeholders.put("active", Integer.toString(tracker.activeCount()));
-            placeholders.put("max", cfg.scarcity.maxTotalMaces < 0 ? "âˆž" : Integer.toString(cfg.scarcity.maxTotalMaces));
-            placeholders.put("remaining", plugin.scarcity().remainingGlobal() < 0 ? "âˆž" : Integer.toString(plugin.scarcity().remainingGlobal()));
+            placeholders.put("max", cfg.scarcity.maxTotalMaces < 0 ? "∞" : Integer.toString(cfg.scarcity.maxTotalMaces));
+            placeholders.put("remaining", plugin.scarcity().remainingGlobal() < 0 ? "∞" : Integer.toString(plugin.scarcity().remainingGlobal()));
             placeholders.put("nearest", nearestHolder.getName());
             placeholders.put("distance", nearestSameWorld ? Integer.toString((int) Math.round(nearestDistance)) : "other dimension");
             String rendered = Text.legacy(Text.apply(e.bossBarTitle, toSafeMap(placeholders)));
@@ -519,10 +520,10 @@ public final class HolderEffectBountyManager {
 
         if (e.trackMode == dev.activemaces.config.ConfigEnums.TrackMode.COMPASS) return;
         String distanceText = nearestSameWorld ? Math.round(bestDistance) + "m" : "other dimension";
-        String message = "<gradient:#ffcc33:#ff7b00><bold>MACE SIGNAL</bold></gradient> <dark_gray>Â»</dark_gray> <white>" + Text.safe(nearestHolder.getName()) + "</white>"
+        String message = "<gradient:#ffcc33:#ff7b00><bold>MACE SIGNAL</bold></gradient> <dark_gray>»</dark_gray> <white>" + Text.safe(nearestHolder.getName()) + "</white>"
                 + " <dark_gray>|</dark_gray> <aqua>" + nearestRecord.tier().label() + " Mace #" + nearestRecord.serialNumber + "</aqua>"
                 + " <dark_gray>|</dark_gray> <yellow>" + Text.safe(distanceText) + "</yellow>"
-                + " <dark_gray>|</dark_gray> <gray>" + Text.safe(world.getName()) + " " + fuzzed.x + ", " + fuzzed.z + " (Â±" + e.trackCoordinateFuzzRadius + ")</gray>";
+                + " <dark_gray>|</dark_gray> <gray>" + Text.safe(world.getName()) + " " + fuzzed.x + ", " + fuzzed.z + " (±" + e.trackCoordinateFuzzRadius + ")</gray>";
         player.sendActionBar(Text.parse(cfg.prefix + message));
     }
 

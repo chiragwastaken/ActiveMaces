@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Menu 12 — Presets & System: five built-in presets, custom SQLite presets, SQLite snapshot
+ * Menu 12 — Presets & System: six built-in presets, custom SQLite presets, SQLite snapshot
  * export and the Player Read-Only Codex toggle.
  */
 public final class PresetsSystemMenu extends AbstractDoubleChestMenu {

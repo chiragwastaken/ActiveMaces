@@ -21,7 +21,8 @@ import java.util.function.Supplier;
  */
 public final class MainHubMenu extends AbstractDoubleChestMenu {
 
-    private static final int[] TILE_SLOTS = {19, 20, 21, 22, 23, 28, 29, 30, 31, 32};
+    // Centered 5x2 showcase inside the 7-wide content canvas: one empty column on each side.
+    private static final int[] TILE_SLOTS = {20, 21, 22, 23, 24, 29, 30, 31, 32, 33};
 
     public MainHubMenu(ActiveMacesPlugin plugin, Player viewer) {
         super(plugin, viewer, "<gradient:#ffcc33:#ff7b00><bold>ActiveMaces</bold></gradient> <dark_gray>»</dark_gray> <white>Command Center</white>");

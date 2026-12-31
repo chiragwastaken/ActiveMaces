@@ -112,6 +112,7 @@ public final class DiscordWebhookService {
             } else {
                 message = Text.legacy(plugin.config().get().prefix + "<red>Webhook test failed (HTTP " + status + ").</red>");
             }
+            if (!plugin.isEnabled()) return;
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (player.isOnline()) player.sendMessage(message);
             });

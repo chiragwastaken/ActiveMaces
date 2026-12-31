@@ -38,6 +38,10 @@ public final class PresetService {
     public PresetService(ActiveMacesPlugin plugin) {
         this.plugin = plugin;
         this.builtIns = List.of(
+                new BuiltInPreset("density_breach_only", "Density I + Breach I Only", "Exactly one of each - no other maces or enchants",
+                        List.of("Total cap: 2 maces, plain cap: 1, per player: 1", "Quotas: 1 Density I + 1 Breach I; all other enchants banned",
+                                "Ascension Purge ON (Density + Breach trigger)", "Storage: INVENTORY_ONLY, death: DROP, override keepInventory"),
+                        Material.NETHER_STAR),
                 new BuiltInPreset("strict_ascension", "Strict 2-Mace Ascension Purge", "1 Density + 1 Breach",
                         List.of("Total cap: 2 maces, plain cap: 4, per player: 1", "Ascension Purge ON (Density + Breach trigger)",
                                 "Storage: INVENTORY_ONLY, death: DROP, override keepInventory", "Blocked commands: /ec, /pv, /ah and more"),
@@ -95,6 +99,23 @@ public final class PresetService {
             cfg.acquisition = new Acquisition();
             cfg.effects = new Effects();
             switch (preset.id()) {
+                case "density_breach_only" -> {
+                    cfg.scarcity.maxTotalMaces = 2;
+                    cfg.scarcity.maxUnenchantedMaces = 1;
+                    cfg.scarcity.maxPerPlayer = 1;
+                    cfg.scarcity.ascension.enabled = true;
+                    cfg.scarcity.ascension.triggerEnchants = new ArrayList<>(List.of(MaceEnchant.DENSITY, MaceEnchant.BREACH));
+                    cfg.scarcity.ascension.refundHeavyCoreOnPurge = false;
+                    cfg.enchanting.allowEnchanting = true;
+                    cfg.enchanting.allowWindBurstWithDamageEnchants = false;
+                    cfg.enchanting.allowMendingRepair = false;
+                    cfg.enchanting.allowMaceCombining = false;
+                    for (MaceEnchant enchant : MaceEnchant.values()) {
+                        boolean allowed = enchant == MaceEnchant.DENSITY || enchant == MaceEnchant.BREACH;
+                        cfg.enchanting.quotas.put(enchant, allowed ? 1 : 0);
+                        cfg.enchanting.maxLevels.put(enchant, allowed ? 1 : 0);
+                    }
+                }
                 case "strict_ascension" -> {
                     // Defaults already describe the strict 2-mace ascension ruleset.
                 }

@@ -1,6 +1,32 @@
 # Changelog
 
-## 1.1.0 — 2026-12-31
+## 1.2.0 – 2027-01-01
+
+### Added
+
+- **Density I + Breach I Only** built-in preset (`density_breach_only`), placed first in the Presets & System list: total cap 2 maces, plain cap 1, per player 1, quotas 1 Density I and 1 Breach I, every other enchantment banned (quota 0 and max level 0), Ascension Purge ON with Density + Breach as the trigger pair. Applying it resets the other gameplay sections to defaults, so once both quotas fill only one Density I mace and one Breach I mace remain.
+
+### Fixed
+
+- **Main Dashboard centering:** the 5×2 category tile grid now occupies slots `20–24` / `29–33`, leaving one empty content pane on each side (previously it was offset left with two empty panes on the right).
+- **Wind Charge cooldown:** `PlayerInteractEvent` for `RIGHT_CLICK_AIR` is born cancelled by Paper; the handler now uses `useItemInHand()` semantics so the configured Wind Charge cooldown is actually enforced and blocks projectiles/items correctly.
+- **Cooldown bypass consistency:** `activemaces.bypass` now bypasses the mace cooldown, ActionBar countdown and Wind Charge cooldown when `allow-bypass-permission` is enabled, matching the documented permission behavior.
+- **Vault Heavy Core cap:** capped Heavy Cores are now removed even when `vault-fallback-reward` is `NONE` (previously they still dropped). Vault display-item mirroring clears the display instead of showing a Diamond when fallback is `NONE`.
+- **Storage guards:** support 1.21.4+ colored bundles (`*_BUNDLE`), block Heavy Core insertion and crafting in disabled Auto-Crafters through click/drag/move paths, freeze nested Shulker/Bundle goods during hopper moves, and map Zombified Piglins to the zombie pickup guard instead of the piglin guard.
+- **Death & anti-dupe:** `KEEP` and `override-keep-inventory` death paths now clear event drops so kept items cannot duplicate; cancelled near-void drops no longer leave a returned copy in the inventory while also transferring/bouncing the mace; dropped maces are no longer marked fully invulnerable so void-spite bouncing and hazard rules work; offline expiry drops rebuild claimed enchantments; Heavy Core refunds work for offline purge victims; dropped-mace glow scoreboard entries are cleaned up on pickup/removal.
+- **Combat:** shield disable now only triggers on smash attacks as documented; offhand drag paths are guarded; Riptide cancellation uses the newer Paper cancellable event when available; combat tags honor the current configured duration; untracked `/give`/creative maces are adopted immediately on first attack.
+- **Enchantments:** reconciliation now strips bans/curse/Mending-disabled/zero-level claimed enchants and releases their claims; online players are re-scanned after config/preset reloads; existing villager trades with locked results are blocked; `activemaces.bypass` bypasses quota locks; disabling enchanting no longer blocks anvil repair/rename of a plain mace.
+- **Effects & BossBar:** fixed cross-world `Location#distance` exception in global BossBar mode and repaired mojibake UI strings (`∞`, `»`, `±`, `–`, `…`).
+- **Auto-update:** staged jars are re-verified (SHA-256 + `plugin.yml`) when resuming from disk after restart; Windows relaunch helper guards a null target path.
+
+### Verified
+
+- Baseline compile on Paper API 1.21 / JDK 21 and compatibility compile on Paper API 26.4.1 / JDK 25 both pass.
+- Targeted 1.2.0 live bot test: centered dashboard slots and void-spite drop no-duplication 5/5.
+- Existing cooldown verification suite (mace scopes, ActionBar, Wind Charge, Ender Pearl, bypass) and storage restriction suite 14/14 re-run on Paper 1.21.4 with no plugin exceptions.
+- Gameplay/lifecycle suite re-run (45/45 non-timing checks) and registry/inspector flows pass with the updated dashboard tile slot.
+
+## 1.1.0 – 2026-12-31
 
 ### Added
 

@@ -84,6 +84,7 @@ public final class CombatBalanceManager {
         ActiveMacesConfig cfg = plugin.config().get();
         if (!cfg.combat.maceCooldownActionbar || cfg.combat.maceCooldownSeconds <= 0) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
+            if (plugin.scarcity() != null && plugin.scarcity().canBypass(player)) continue;
             int ticks = player.getCooldown(Material.MACE);
             if (ticks <= 0) continue;
             // Do not overwrite a forging ritual or tracking bar for unrelated item cooldowns.
@@ -103,6 +104,13 @@ public final class CombatBalanceManager {
         ItemStack weapon = attacker.getInventory().getItemInMainHand();
         if (weapon.getType() != Material.MACE) return;
         MaceRecord record = tracker.heldActiveMace(attacker);
+        if ((record == null || !record.isActive()) && tracker.trackedUuid(weapon) == null) {
+            // Just-in-time adoption for untracked /give or creative maces used before the next scan.
+            tracker.scanPlayer(attacker, false);
+            weapon = attacker.getInventory().getItemInMainHand();
+            if (weapon.getType() != Material.MACE) return;
+            record = tracker.heldActiveMace(attacker);
+        }
         if (record == null || !record.isActive()) return;
 
         ActiveMacesConfig cfg = plugin.config().get();
@@ -136,7 +144,8 @@ public final class CombatBalanceManager {
             case PVP_HITS_ONLY -> victimIsPlayer;
             case ALL_HITS -> true;
         };
-        if (combat.maceCooldownSeconds > 0 && cooldownApplies) {
+        boolean bypassCooldowns = plugin.scarcity() != null && plugin.scarcity().canBypass(attacker);
+        if (!bypassCooldowns && combat.maceCooldownSeconds > 0 && cooldownApplies) {
             int remaining = attacker.getCooldown(Material.MACE);
             if (remaining > 0) {
                 event.setCancelled(true);
@@ -221,8 +230,8 @@ public final class CombatBalanceManager {
         if (finalDamage <= 0) return;
         boolean lethal = finalDamage >= victim.getHealth();
 
-        // Shield disable.
-        if (victimIsPlayer && combat.shieldDisableEnabled) {
+        // Shield disable (smash attacks only, matching the configured smash-shield rule).
+        if (smash && victimIsPlayer && combat.shieldDisableEnabled) {
             Player target = (Player) victim;
             ItemStack main = target.getInventory().getItemInMainHand();
             ItemStack off = target.getInventory().getItemInOffHand();
@@ -293,8 +302,8 @@ public final class CombatBalanceManager {
             if (windLevel > 0) handleWindBurstBounce(attacker, balance, cfg);
         }
 
-        // Native persistent cooldown.
-        if (combat.maceCooldownSeconds > 0 && cooldownApplies) {
+        // Native persistent cooldown (bypassed by activemaces.bypass while enabled in config).
+        if (!bypassCooldowns && combat.maceCooldownSeconds > 0 && cooldownApplies) {
             int ticks = (int) Math.round(combat.maceCooldownSeconds * 20.0);
             if (ticks > 0) attacker.setCooldown(Material.MACE, ticks);
         }
@@ -429,6 +438,13 @@ public final class CombatBalanceManager {
             event.getVelocity().zero();
         } catch (Exception ignored) {
         }
+        // PlayerRiptideEvent became Cancellable in newer Paper builds; call it reflectively so the
+        // same jar still compiles against the 1.21 baseline API.
+        try {
+            java.lang.reflect.Method cancel = event.getClass().getMethod("setCancelled", boolean.class);
+            cancel.invoke(event, true);
+        } catch (Throwable ignored) {
+        }
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline()) player.setVelocity(new Vector(0, Math.min(0, player.getVelocity().getY()), 0));
         });
@@ -436,7 +452,9 @@ public final class CombatBalanceManager {
     }
 
     public void handleWindCharge(PlayerInteractEvent event) {
-        if (event.isCancelled()) return;
+        // RIGHT_CLICK_AIR events are marked "cancelled" by Bukkit because there is no clicked block,
+        // even though the item is still used; useItemInHand() is the authoritative denial flag here.
+        if (event.useItemInHand() == org.bukkit.event.Event.Result.DENY) return;
         if (!event.getAction().name().startsWith("RIGHT_CLICK")) return;
         EquipmentSlot hand = event.getHand();
         if (hand == null) return;
@@ -446,6 +464,7 @@ public final class CombatBalanceManager {
         ActiveMacesConfig.Combat combat = plugin.config().get().combat;
         if (combat.windChargeCooldownSeconds <= 0) return;
         if (combat.windChargeCooldownOnlyWithMace && !tracker.isCarryingActiveMace(player)) return;
+        if (plugin.scarcity() != null && plugin.scarcity().canBypass(player)) return;
         if (player.getCooldown(Material.WIND_CHARGE) > 0) {
             event.setCancelled(true);
             player.sendActionBar(Text.parse(plugin.config().get().prefix + "<red>Wind Charge cooldown: " + Text.number(player.getCooldown(Material.WIND_CHARGE) / 20.0) + "s</red>"));
@@ -506,6 +525,35 @@ public final class CombatBalanceManager {
                 event.setCancelled(true);
                 player.sendActionBar(Text.parse(plugin.config().get().prefix + "<red>Active Maces cannot be placed in the offhand.</red>"));
             }
+        }
+    }
+
+    public void handleOffhandDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.isCancelled()) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ActiveMacesConfig.Balance balance = plugin.config().get().balance;
+        if (!balance.blockOffhandMace && !balance.blockTotemOrShieldInOffhandWhileWielding) return;
+        Inventory top = event.getView().getTopInventory();
+        if (top.getHolder() != null && top.getHolder().getClass().getName().startsWith("dev.activemaces.gui.")) return;
+        int offhandRawSlot = top.getSize() + 40;
+        boolean touchesOffhand = false;
+        for (int rawSlot : event.getRawSlots()) {
+            if (rawSlot == offhandRawSlot) {
+                touchesOffhand = true;
+                break;
+            }
+        }
+        if (!touchesOffhand) return;
+        ItemStack cursor = event.getOldCursor();
+        if (balance.blockOffhandMace && tracker.isActiveTrackedMace(cursor)) {
+            event.setCancelled(true);
+            player.sendActionBar(Text.parse(plugin.config().get().prefix + "<red>Active Maces cannot be placed in the offhand.</red>"));
+            return;
+        }
+        if (balance.blockTotemOrShieldInOffhandWhileWielding && tracker.isWieldingActiveMace(player)
+                && (cursor.getType() == Material.TOTEM_OF_UNDYING || cursor.getType() == Material.SHIELD)) {
+            event.setCancelled(true);
+            player.sendActionBar(Text.parse(plugin.config().get().prefix + "<red>You cannot hold a Totem or Shield in your offhand while wielding an Active Mace.</red>"));
         }
     }
 

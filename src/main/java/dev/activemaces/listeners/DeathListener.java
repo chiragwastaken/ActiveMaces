@@ -61,8 +61,13 @@ public final class DeathListener implements Listener {
         if (!records.isEmpty()) {
             boolean voidDeath = isVoidDeath(victim);
             OnDeathPolicy policy = cfg.death.onDeathPolicy;
+            // KeepInventory retains the inventory; event drops must be cleared separately or items duplicate.
+            if (event.getKeepInventory()) event.getDrops().clear();
             switch (policy) {
-                case KEEP -> event.setKeepInventory(true);
+                case KEEP -> {
+                    event.setKeepInventory(true);
+                    event.getDrops().clear();
+                }
                 case DELETE_AND_FREE_SLOT -> {
                     event.getDrops().removeIf(stack -> tracker.isTrackedMace(stack));
                     for (MaceRecord record : records.values()) {
@@ -95,6 +100,8 @@ public final class DeathListener implements Listener {
         if (keepInventory) {
             if (!cfg.death.overrideKeepInventory) return; // Respect keepInventory: maces stay with the victim.
             // Override only for maces: keep other items safely in the inventory, manually drop the maces.
+            event.setKeepInventory(true);
+            event.getDrops().clear();
             List<ItemStack> manuallyDropped = new ArrayList<>();
             for (int slot = 0; slot < victim.getInventory().getSize(); slot++) {
                 ItemStack stack = victim.getInventory().getItem(slot);

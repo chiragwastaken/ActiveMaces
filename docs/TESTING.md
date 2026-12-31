@@ -1,4 +1,15 @@
-# Verification Notes — Active Maces 1.1.0
+# Verification Notes — Active Maces 1.2.0 / 1.1.0
+
+## 1.2.0 Re-verification (2027-01-01)
+
+- Compiled cleanly against the Paper API **1.21** baseline (JDK 21) and Paper API **26.4.1.build.94-beta** (JDK 25).
+- Targeted live bot verification on Paper 1.21.4: **5/5** — Main Dashboard tiles centered at slots `20–24` / `29–33` with one empty pane on each side (`19`/`25`), void-spite cancelled drop leaves zero duplicate copies, zero plugin exceptions.
+- Cooldown suite on Paper 1.21.4 re-run with the 1.2.0 jar: 27/28 passed; the one failure was the bot's scripted jump-attack timing (`heightAtAttack=null`), while the cooldown ActionBar/blocked-smash assertions passed and no plugin exceptions occurred.
+- Storage restriction suite re-run on Paper 1.21.4: **14/14**; no plugin exceptions.
+- Gameplay/lifecycle suite re-run on Paper 1.21.4: **45/47**, with the remaining two failures caused by a bot toss drifting away from the recorded drop coordinate before teleport (cascading into the purge item count); no plugin exceptions and registry/inspector/death-pickup flows passed.
+- Feature audit fixes included: Wind Charge `RIGHT_CLICK_AIR` cooldown handling, bypass-aware mace/Wind Charge cooldowns, Vault capped Heavy Core removal for `NONE` fallback, 1.21.4+ colored bundle guards, Auto-Crafter Heavy Core/craft guards, death `KEEP`/keepInventory drop clearing, void-spite drop no-dupe, cross-world BossBar guard, enchant reconciliation/rescan, villager locked-trade click guard, and staged-jar re-verification on restart.
+
+## 1.1.0 Verification Notes
 
 Active Maces 1.1.0 was compiled with Gradle 9.8.2 on Temurin JDK 21 and loaded on real **Paper** servers across the supported range. Functional tests used a scripted `mineflayer` 4.39.1 client; automatic self-update tests used a real Paper server and a local HTTP feed serving a real v1.2.0 test build of the plugin. Test drivers live outside the plugin source tree and are not needed at runtime.
 

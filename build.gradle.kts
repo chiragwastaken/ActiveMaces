@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.activemaces"
-version = providers.gradleProperty("buildVersion").orElse("1.1.0").get()
+version = providers.gradleProperty("buildVersion").orElse("1.2.0").get()
 description = "Scarcity, anti-dupe, combat balance and a complete in-game control panel for Maces."
 
 repositories {

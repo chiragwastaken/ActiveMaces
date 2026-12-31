@@ -93,12 +93,13 @@ public final class TrackingListener implements Listener {
             }
         }
         int dropped = 0;
+        if (dropLocation.getWorld() == null) dropLocation = player.getLocation();
         for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
             if (!tracker.isActiveTrackedMace(stack)) continue;
             ItemStack drop = stack.clone();
             player.getInventory().setItem(slot, null);
-            player.getWorld().dropItemNaturally(dropLocation, drop);
+            dropLocation.getWorld().dropItemNaturally(dropLocation, drop);
             dropped++;
         }
         if (dropped > 0) {
@@ -245,32 +246,40 @@ public final class TrackingListener implements Listener {
         boolean nearVoid = cfg.death.preventVoidSpiteDrop
                 && (Locations.isInVoid(location) || Locations.isNearVoid(location) || location.getY() < player.getWorld().getMinHeight() + 1);
         if (nearVoid) {
+            // PlayerDropItemEvent cancellation returns the dropped stack to the player's inventory
+            // (or cursor) on Paper. Resolve on the next tick after removing that returned copy so the
+            // mace is transferred/bounced exactly once with no duplication.
+            event.setCancelled(true);
+            ItemStack saved = stack.clone();
             Player attacker = cfg.death.voidSpiteMode == dev.activemaces.config.ConfigEnums.VoidSpiteMode.TRANSFER_OR_BOUNCE
                     ? plugin.combatTagger().lastAttacker(player, 15) : null;
-            event.setCancelled(true);
-            drop.remove();
-            ItemStack saved = stack.clone();
-            if (attacker != null && !attacker.getUniqueId().equals(player.getUniqueId())) {
-                MaceTracker.giveOrDrop(attacker, saved);
-                plugin.database().addAudit("VOID_SPITE_TRANSFER", player.getName(), record.maceUuid,
-                        "Serial #" + record.serialNumber + " transferred to last attacker " + attacker.getName() + " after a void spite drop");
-                plugin.scarcity().dispatchStolenOnKill(record, attacker, player.getName(), "caught from the void");
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    if (attacker.isOnline()) tracker.scanPlayer(attacker, false);
-                });
-                player.sendActionBar(Text.parse(cfg.prefix + "<red>Void spite blocked — your mace went to your last attacker.</red>"));
-            } else {
-                Location safe = Locations.findSafeLocation(location, 24);
-                if (safe == null) {
+            if (attacker != null && attacker.getUniqueId().equals(player.getUniqueId())) attacker = null;
+            Location safe = attacker == null ? Locations.findSafeLocation(location, 24) : null;
+            final Player resolvedAttacker = attacker;
+            final Location resolvedSafe = safe;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                tracker.removeTrackedMaceFromPlayer(player, record.maceUuid);
+                if (resolvedAttacker != null && resolvedAttacker.isOnline() && !resolvedAttacker.getUniqueId().equals(player.getUniqueId())) {
+                    MaceTracker.giveOrDrop(resolvedAttacker, saved);
+                    plugin.database().addAudit("VOID_SPITE_TRANSFER", player.getName(), record.maceUuid,
+                            "Serial #" + record.serialNumber + " transferred to last attacker " + resolvedAttacker.getName() + " after a void spite drop");
+                    plugin.scarcity().dispatchStolenOnKill(record, resolvedAttacker, player.getName(), "caught from the void");
+                    if (resolvedAttacker.isOnline()) tracker.scanPlayer(resolvedAttacker, false);
+                    if (player.isOnline()) {
+                        player.sendActionBar(Text.parse(cfg.prefix + "<red>Void spite blocked — your mace went to your last attacker.</red>"));
+                    }
+                } else if (resolvedSafe != null) {
+                    Item bounced = resolvedSafe.getWorld().dropItemNaturally(resolvedSafe, saved);
+                    tracker.blockPickup(bounced, player, cfg.death.droppedMacePickupCooldownSeconds);
+                    plugin.database().addAudit("VOID_SPITE_BOUNCE", player.getName(), record.maceUuid,
+                            "Serial #" + record.serialNumber + " bounced to " + resolvedSafe.getWorld().getName() + " " + resolvedSafe.getBlockX() + "," + resolvedSafe.getBlockY() + "," + resolvedSafe.getBlockZ());
+                    if (player.isOnline()) {
+                        player.sendActionBar(Text.parse(cfg.prefix + "<yellow>Void spite blocked — your mace bounced to solid ground.</yellow>"));
+                    }
+                } else {
                     plugin.scarcity().markDestroyed(record, "void", player.getName(), true);
-                    return;
                 }
-                Item bounced = safe.getWorld().dropItemNaturally(safe, saved);
-                tracker.blockPickup(bounced, player, cfg.death.droppedMacePickupCooldownSeconds);
-                plugin.database().addAudit("VOID_SPITE_BOUNCE", player.getName(), record.maceUuid,
-                        "Serial #" + record.serialNumber + " bounced to " + safe.getWorld().getName() + " " + safe.getBlockX() + "," + safe.getBlockY() + "," + safe.getBlockZ());
-                player.sendActionBar(Text.parse(cfg.prefix + "<yellow>Void spite blocked — your mace bounced to solid ground.</yellow>"));
-            }
+            });
             return;
         }
 
@@ -285,11 +294,14 @@ public final class TrackingListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkLoad(ChunkLoadEvent event) {
         var chunk = event.getChunk();
-        Bukkit.getScheduler().runTask(plugin, () -> tracker.scanChunk(chunk));
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (chunk.isLoaded()) tracker.scanChunk(chunk);
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onItemSpawn(ItemSpawnEvent event) {
+        if (event.isCancelled()) return;
         if (tracker.handleItemSpawn(event)) {
             event.setCancelled(true);
         }

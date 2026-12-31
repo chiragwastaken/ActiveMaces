@@ -21,6 +21,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.block.Container;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
@@ -262,6 +263,19 @@ public final class MaceTracker {
 
     public ItemStack createMaceItem(MaceRecord record) {
         ItemStack stack = new ItemStack(Material.MACE);
+        ActiveMacesConfig cfg = plugin.config().get();
+        for (MaceEnchant enchant : record.claims) {
+            Enchantment bukkit = enchant.bukkit();
+            if (bukkit == null) continue;
+            int defaultLevel = switch (enchant) {
+                case DENSITY -> 3;
+                case BREACH -> 2;
+                default -> 1;
+            };
+            int cap = cfg.enchanting.maxLevels.getOrDefault(enchant, enchant.defaultMaxLevel());
+            int level = Math.max(1, cap <= 0 ? 1 : Math.min(defaultLevel, cap));
+            stack.addUnsafeEnchantment(bukkit, level);
+        }
         applyAesthetics(stack, record);
         return stack;
     }
@@ -405,6 +419,14 @@ public final class MaceTracker {
         Bukkit.getScheduler().runTaskLater(plugin, this::refreshOnlineItems, 1L);
     }
 
+    /** Re-scans every online player's inventory/ender chest after config or preset changes. */
+    public void rescanOnlinePlayersLater() {
+        if (!plugin.isEnabled()) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) scanPlayer(player, false);
+        }, 1L);
+    }
+
     private void refreshInventory(Inventory inventory, Player owner) {
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
@@ -449,6 +471,11 @@ public final class MaceTracker {
         public static StackContext playerInventory(Player player, int slot) {
             return new StackContext(player, LocationType.PLAYER_INV, player.getInventory(), slot,
                     "inv:" + player.getUniqueId() + ":" + slot, player.getLocation(), null);
+        }
+
+        public static StackContext playerCursor(Player player) {
+            return new StackContext(player, LocationType.PLAYER_INV, player.getInventory(), -1,
+                    "car:" + player.getUniqueId(), player.getLocation(), null);
         }
 
         public static StackContext enderChest(Player player, int slot) {
@@ -733,6 +760,9 @@ public final class MaceTracker {
                 case PLAYER_INV -> {
                     Player player = presence.holderUuid == null ? null : Bukkit.getPlayer(UUID.fromString(presence.holderUuid));
                     if (player == null || !player.isOnline()) return true; // Offline inventory is assumed intact.
+                    if (presence.slot < 0) {
+                        return presence.maceUuid.equals(trackedUuid(player.getItemOnCursor()));
+                    }
                     return presence.maceUuid.equals(trackedUuid(player.getInventory().getItem(presence.slot)));
                 }
                 case ENDER_CHEST -> {
@@ -807,6 +837,7 @@ public final class MaceTracker {
             if (level > 0) actual.put(enchant, level);
         }
 
+        boolean bypassActor = actor != null && plugin.scarcity() != null && plugin.scarcity().canBypass(actor);
         boolean claimsChanged = false;
         for (MaceEnchant enchant : MaceEnchant.values()) {
             if (!actual.containsKey(enchant)) continue;
@@ -816,8 +847,15 @@ public final class MaceTracker {
             int maxLevel = cfg.enchanting.maxLevels.getOrDefault(enchant, enchant.defaultMaxLevel());
 
             if (record.claims.contains(enchant)) {
-                if (maxLevel <= 0) {
+                int quota = cfg.enchanting.quotas.getOrDefault(enchant, enchant.defaultQuota());
+                boolean banned = maxLevel <= 0 || quota == 0
+                        || (enchant == MaceEnchant.CURSE_OF_VANISHING && cfg.enchanting.blockCurseOfVanishing)
+                        || (enchant == MaceEnchant.MENDING && !cfg.enchanting.allowMendingRepair);
+                if (banned) {
                     stack.removeEnchantment(bukkit);
+                    actual.remove(enchant);
+                    record.claims.remove(enchant);
+                    claimsChanged = true;
                     changed = true;
                     notifyBlocked(actor, "Mace #" + record.serialNumber + " is no longer allowed to carry " + enchant.display() + ".");
                 } else if (level > maxLevel) {
@@ -829,7 +867,7 @@ public final class MaceTracker {
                 continue;
             }
 
-            if (canClaim(enchant, level, record, actual, cfg)) {
+            if (canClaim(enchant, level, record, actual, cfg, bypassActor)) {
                 record.claims.add(enchant);
                 claimsChanged = true;
                 changed = true;
@@ -857,6 +895,11 @@ public final class MaceTracker {
 
     /** Shared quota / cap / exclusivity validation used by enchanting, anvils and lazy reconciliation. */
     public boolean canClaim(MaceEnchant enchant, int level, MaceRecord record, Map<MaceEnchant, Integer> actualLevels, ActiveMacesConfig cfg) {
+        return canClaim(enchant, level, record, actualLevels, cfg, false);
+    }
+
+    public boolean canClaim(MaceEnchant enchant, int level, MaceRecord record, Map<MaceEnchant, Integer> actualLevels,
+                            ActiveMacesConfig cfg, boolean bypassQuota) {
         if (!cfg.enchanting.allowEnchanting) return false;
         int maxLevel = cfg.enchanting.maxLevels.getOrDefault(enchant, enchant.defaultMaxLevel());
         if (maxLevel <= 0 || level <= 0 || level > maxLevel) return false;
@@ -870,11 +913,13 @@ public final class MaceTracker {
             if (record.claims.contains(MaceEnchant.WIND_BURST)) return false;
             if (actualLevels != null && actualLevels.containsKey(MaceEnchant.WIND_BURST)) return false;
         }
-        int quota = cfg.enchanting.quotas.getOrDefault(enchant, enchant.defaultQuota());
-        if (quota == 0) return false;
-        if (quota > 0) {
-            int claimed = plugin.scarcity() == null ? 0 : plugin.scarcity().claimedCount(enchant);
-            if (claimed >= quota) return false;
+        if (!bypassQuota) {
+            int quota = cfg.enchanting.quotas.getOrDefault(enchant, enchant.defaultQuota());
+            if (quota == 0) return false;
+            if (quota > 0) {
+                int claimed = plugin.scarcity() == null ? 0 : plugin.scarcity().claimedCount(enchant);
+                if (claimed >= quota) return false;
+            }
         }
         return true;
     }
@@ -931,6 +976,24 @@ public final class MaceTracker {
             }
         }
 
+        // Scan the carried cursor item too (clicking outside a chest drops cursor items and logs can carry them).
+        ItemStack cursor = player.getItemOnCursor();
+        if (isMace(cursor)) {
+            StackContext context = StackContext.playerCursor(player);
+            StackStatus status = handleStack(cursor, context);
+            if (status == StackStatus.OK) {
+                String uuid = trackedUuid(cursor);
+                if (uuid != null) seen.add(uuid);
+                player.setItemOnCursor(cursor);
+            } else if (status == StackStatus.REMOVED_REVOKED || status == StackStatus.REMOVED_DUPLICATE || status == StackStatus.REMOVED_POLICY) {
+                if (status == StackStatus.REMOVED_DUPLICATE) {
+                    String duplicateUuid = trackedUuid(cursor);
+                    if (duplicateUuid != null) duplicateUuids.add(duplicateUuid);
+                }
+                player.setItemOnCursor(null);
+            }
+        }
+
         // Drop stale live-slot presence entries for this player and unresolved offline placeholders.
         // Never remove the live presence of the primary copy when this scan removed a duplicate.
         String playerUuid = player.getUniqueId().toString();
@@ -942,6 +1005,9 @@ public final class MaceTracker {
                 return !seen.contains(entry.getKey());
             }
             if (presence.type == LocationType.PLAYER_INV && presence.fingerprint.startsWith("inv:" + playerUuid + ":")) {
+                return !seen.contains(entry.getKey());
+            }
+            if (presence.type == LocationType.PLAYER_INV && presence.fingerprint.equals("car:" + playerUuid)) {
                 return !seen.contains(entry.getKey());
             }
             if (presence.type == LocationType.ENDER_CHEST && presence.fingerprint.startsWith("ec:" + playerUuid + ":")) {
@@ -1065,6 +1131,7 @@ public final class MaceTracker {
         if (uuid == null) return false; // Untracked drops are evaluated on pickup or chunk load.
         MaceRecord record = records.get(uuid);
         if (record == null || !record.isActive()) {
+            removeGlowTeams(entity);
             entity.remove();
             if (record != null) onRevokedSweep(record, StackContext.dropped(entity));
             return true;
@@ -1092,6 +1159,7 @@ public final class MaceTracker {
         if (uuid == null) return;
         MaceRecord record = records.get(uuid);
         if (record == null || !record.isActive()) {
+            removeGlowTeams(entity);
             entity.remove();
             if (record != null) onRevokedSweep(record, StackContext.dropped(entity));
             return;
@@ -1112,7 +1180,9 @@ public final class MaceTracker {
         ActiveMacesConfig cfg = plugin.config().get();
         item.setUnlimitedLifetime(true);
         item.setWillAge(false);
-        item.setInvulnerable(cfg.death.droppedMaceFireLavaImmune);
+        // Hazards are selectively cancelled in TrackingListener; do not mark the entity fully
+        // invulnerable or VOID damage / void-spite bouncing would never fire.
+        item.setInvulnerable(false);
         item.setGlowing(cfg.death.droppedMaceGlowEnabled);
         long now = System.currentTimeMillis();
         Long droppedAt = item.getPersistentDataContainer().get(keyDropTime, PersistentDataType.LONG);
@@ -1141,7 +1211,7 @@ public final class MaceTracker {
         }
     }
 
-    private void removeGlowTeams(Item item) {
+    public void removeGlowTeams(Item item) {
         try {
             Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
             String entry = item.getUniqueId().toString();
@@ -1201,6 +1271,7 @@ public final class MaceTracker {
     private void scanDroppedItems() {
         ActiveMacesConfig cfg = plugin.config().get();
         long now = System.currentTimeMillis();
+        scanOnlinePlayersForChanges();
         Set<UUID> seen = new HashSet<>();
         for (World world : Bukkit.getWorlds()) {
             for (Item item : world.getEntitiesByClass(Item.class)) {
@@ -1209,6 +1280,7 @@ public final class MaceTracker {
                 if (!isMace(stack) || uuid == null) continue;
                 MaceRecord record = records.get(uuid);
                 if (record == null || !record.isActive()) {
+                    removeGlowTeams(item);
                     item.remove();
                     if (record != null) onRevokedSweep(record, StackContext.dropped(item));
                     continue;
@@ -1243,11 +1315,48 @@ public final class MaceTracker {
                 }
                 int despawn = cfg.death.droppedMaceDespawnSeconds;
                 if (despawn >= 0 && now - droppedAt(item) >= despawn * 1000L) {
+                    removeGlowTeams(item);
                     item.remove();
                     clearPickupBlock(item.getUniqueId());
                     if (plugin.scarcity() != null) plugin.scarcity().markDestroyed(record, "despawn", "SYSTEM", true);
                 }
             }
+        }
+    }
+
+    /** Periodically catches /give, creative and lazy-revoked maces without waiting for an inventory event. */
+    private void scanOnlinePlayersForChanges() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            boolean needsScan = false;
+            for (ItemStack stack : player.getInventory().getContents()) {
+                if (!isMace(stack)) continue;
+                String uuid = trackedUuid(stack);
+                MaceRecord record = uuid == null ? null : records.get(uuid);
+                if (uuid == null || record == null || !record.isActive()) {
+                    needsScan = true;
+                    break;
+                }
+            }
+            if (!needsScan) {
+                ItemStack cursor = player.getItemOnCursor();
+                if (isMace(cursor)) {
+                    String uuid = trackedUuid(cursor);
+                    MaceRecord record = uuid == null ? null : records.get(uuid);
+                    if (uuid == null || record == null || !record.isActive()) needsScan = true;
+                }
+            }
+            if (!needsScan) {
+                for (ItemStack stack : player.getEnderChest().getContents()) {
+                    if (!isMace(stack)) continue;
+                    String uuid = trackedUuid(stack);
+                    MaceRecord record = uuid == null ? null : records.get(uuid);
+                    if (uuid == null || record == null || !record.isActive()) {
+                        needsScan = true;
+                        break;
+                    }
+                }
+            }
+            if (needsScan) scanPlayer(player, false);
         }
     }
 
@@ -1258,6 +1367,7 @@ public final class MaceTracker {
     /** Called at MONITOR after EntityPickupItemEvent was not cancelled. */
     public void acceptPickup(Player player, Item item, MaceRecord record) {
         clearPickupBlock(item.getUniqueId());
+        removeGlowTeams(item);
         MacePresence presence = presences.get(record.maceUuid);
         if (presence != null && presence.type == LocationType.DROPPED && item.getUniqueId().equals(presence.entityUuid)) {
             presences.remove(record.maceUuid);
@@ -1443,8 +1553,24 @@ public final class MaceTracker {
             for (Item item : new ArrayList<>(world.getEntitiesByClass(Item.class))) {
                 if (uuid.equals(trackedUuid(item.getItemStack()))) {
                     if (refundLocation == null) refundLocation = item.getLocation();
+                    removeGlowTeams(item);
                     item.remove();
                     removed++;
+                }
+            }
+            for (Entity entity : new ArrayList<>(world.getEntities())) {
+                if (entity instanceof Player || entity instanceof ArmorStand) continue;
+                if (!(entity instanceof InventoryHolder holder)) continue;
+                try {
+                    Inventory inventory = holder.getInventory();
+                    if (inventory != null && visited.add(inventory)) {
+                        int count = removeFromInventory(inventory, uuid);
+                        if (count > 0) {
+                            removed += count;
+                            if (refundLocation == null) refundLocation = entity.getLocation();
+                        }
+                    }
+                } catch (Exception ignored) {
                 }
             }
             for (ItemFrame frame : world.getEntitiesByClass(ItemFrame.class)) {
@@ -1468,9 +1594,8 @@ public final class MaceTracker {
         }
 
         presences.remove(uuid);
-        pickupBlockedUntil.keySet().removeIf(key -> key.equals(record.uuid()));
 
-        if (refundHeavyCore && removed > 0) {
+        if (refundHeavyCore) {
             if (refundLocation == null) refundLocation = locationOf(record);
             if (refundLocation != null && refundLocation.getWorld() != null) {
                 refundLocation.getWorld().dropItemNaturally(refundLocation, new ItemStack(Material.HEAVY_CORE));
@@ -1504,6 +1629,12 @@ public final class MaceTracker {
                     presences.remove(uuid);
                     return stack;
                 }
+            }
+            ItemStack cursor = player.getItemOnCursor();
+            if (uuid.equals(trackedUuid(cursor))) {
+                player.setItemOnCursor(null);
+                presences.remove(uuid);
+                return cursor;
             }
         }
         for (MacePresence presence : new ArrayList<>(presences.values())) {
@@ -1640,6 +1771,27 @@ public final class MaceTracker {
         for (ItemStack rest : leftover.values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), rest);
         }
+    }
+
+    /** Removes a tracked mace UUID only from one specific player's inventory/cursor (used after cancelled drops). */
+    public boolean removeTrackedMaceFromPlayer(Player player, String maceUuid) {
+        if (player == null || maceUuid == null) return false;
+        boolean removed = false;
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (maceUuid.equals(trackedUuid(stack))) {
+                inventory.setItem(slot, null);
+                removed = true;
+            }
+        }
+        ItemStack cursor = player.getItemOnCursor();
+        if (maceUuid.equals(trackedUuid(cursor))) {
+            player.setItemOnCursor(null);
+            removed = true;
+        }
+        if (removed) presences.remove(maceUuid);
+        return removed;
     }
 
     public boolean hasSpaceFor(Player player, ItemStack stack) {

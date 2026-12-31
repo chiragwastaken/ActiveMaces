@@ -131,7 +131,7 @@ public final class StorageRestrictionManager {
         if (type == InventoryType.ANVIL) return ContainerKind.ANVIL;
         if (type == InventoryType.ENCHANTING) return ContainerKind.ENCHANTING_TABLE;
         if (type == InventoryType.GRINDSTONE) return ContainerKind.GRINDSTONE;
-        if (type == InventoryType.SMITHING || type == InventoryType.SMITHING_NEW) return ContainerKind.SMITHING_TABLE;
+        if (type == InventoryType.SMITHING) return ContainerKind.SMITHING_TABLE;
         if (type == InventoryType.CHEST) {
             ContainerKind byHolder = classifyHolder(holder);
             if (byHolder != ContainerKind.NONE) return byHolder;
@@ -223,7 +223,7 @@ public final class StorageRestrictionManager {
     }
 
     public boolean bundleContainsMace(ItemStack stack) {
-        if (stack == null || stack.getType() != Material.BUNDLE) return false;
+        if (!isBundle(stack)) return false;
         ItemMeta meta = stack.getItemMeta();
         if (!(meta instanceof BundleMeta bundleMeta)) return false;
         try {
@@ -241,7 +241,10 @@ public final class StorageRestrictionManager {
     }
 
     private boolean isBundle(ItemStack stack) {
-        return stack != null && stack.getType() == Material.BUNDLE;
+        if (stack == null) return false;
+        String name = stack.getType().name();
+        // Covers the classic BUNDLE plus all 16 colored bundles added in 1.21.4+ (WHITE_BUNDLE, ...).
+        return name.equals("BUNDLE") || name.endsWith("_BUNDLE");
     }
 
     /** A container item that would smuggle a mace through a disallowed nested-container rule. */
@@ -346,6 +349,27 @@ public final class StorageRestrictionManager {
             return;
         }
 
+        // Auto-crafter Heavy Core guard: block inserting Heavy Cores into a disabled crafter.
+        if (!st.allowAutoCrafters) {
+            boolean heavyCursor = cursor.getType() == Material.HEAVY_CORE;
+            boolean heavyHotbar = click == ClickType.NUMBER_KEY && event.getHotbarButton() >= 0
+                    && player.getInventory().getItem(event.getHotbarButton()) != null
+                    && player.getInventory().getItem(event.getHotbarButton()).getType() == Material.HEAVY_CORE;
+            boolean heavyOffhand = click == ClickType.SWAP_OFFHAND && player.getInventory().getItemInOffHand().getType() == Material.HEAVY_CORE;
+            if (topKind == ContainerKind.AUTO_CRAFTER && clickedTop && (heavyCursor || heavyHotbar || heavyOffhand)) {
+                event.setCancelled(true);
+                deny(player, "Heavy Cores cannot be inserted into an Auto-Crafter while Auto-Crafter storage is blocked.");
+                return;
+            }
+            if (topKind == ContainerKind.AUTO_CRAFTER && clickedBottom
+                    && (event.isShiftClick() || event.getAction() == InventoryAction.COLLECT_TO_CURSOR)
+                    && (current.getType() == Material.HEAVY_CORE || heavyCursor)) {
+                event.setCancelled(true);
+                deny(player, "Heavy Cores cannot be inserted into an Auto-Crafter while Auto-Crafter storage is blocked.");
+                return;
+            }
+        }
+
         if (!topRestricted) return;
 
         boolean carryingRestricted = carryingRestrictedGoods(player);
@@ -395,7 +419,7 @@ public final class StorageRestrictionManager {
 
         if (clickedBottom) {
             if (event.isShiftClick() || event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
-                if (isRestrictedGoods(current) || isRestrictedGoods(cursor)) {
+                if (carryingRestricted || isRestrictedGoods(current) || isRestrictedGoods(cursor)) {
                     event.setCancelled(true);
                     deny(player, "You cannot move an Active Mace into a blocked container.");
                 }
@@ -441,6 +465,11 @@ public final class StorageRestrictionManager {
                 break;
             }
         }
+        if (touchesTop && topKind == ContainerKind.AUTO_CRAFTER && !st.allowAutoCrafters && cursor.getType() == Material.HEAVY_CORE) {
+            event.setCancelled(true);
+            deny(player, "Heavy Cores cannot be inserted into an Auto-Crafter while Auto-Crafter storage is blocked.");
+            return;
+        }
         if (touchesTop && (carryingRestrictedGoods(player) || isRestrictedGoods(cursor))) {
             event.setCancelled(true);
             deny(player, "You cannot store an Active Mace in a blocked container.");
@@ -457,6 +486,12 @@ public final class StorageRestrictionManager {
 
         boolean maceGoods = isRestrictedGoods(item);
         boolean heavyCore = item.getType() == Material.HEAVY_CORE;
+
+        // Nested containers holding a Mace are frozen while their storage type is blocked.
+        if (isForbiddenNestedGoods(item)) {
+            event.setCancelled(true);
+            return;
+        }
 
         // Auto-crafter protections: no mace movement and no Heavy Core insertion while blocked.
         if (destinationKind == ContainerKind.AUTO_CRAFTER) {
@@ -484,6 +519,10 @@ public final class StorageRestrictionManager {
     public boolean handleCrafter(CrafterCraftEvent event) {
         if (event.getResult() == null || event.getResult().getType() != Material.MACE) return true;
         ActiveMacesConfig cfg = plugin.config().get();
+        if (!cfg.storage.allowAutoCrafters) {
+            event.setCancelled(true);
+            return false;
+        }
         String worldName = event.getBlock().getWorld().getName();
         for (String disabled : cfg.combat.disabledCraftingWorlds) {
             if (disabled != null && disabled.equalsIgnoreCase(worldName)) {
@@ -562,11 +601,12 @@ public final class StorageRestrictionManager {
     public boolean isMobPickupAllowed(Entity entity) {
         ActiveMacesConfig.Storage st = plugin.config().get().storage;
         String type = entity.getType().name();
-        if (type.contains("PIGLIN")) return st.allowPiglinPickup;
+        // Check undead piglins as zombies first; ZOMBIFIED_PIGLIN contains PIGLIN too.
         if (type.equals("ZOMBIE") || type.equals("HUSK") || type.equals("DROWNED") || type.equals("ZOMBIE_VILLAGER")
                 || type.equals("ZOMBIFIED_PIGLIN") || type.equals("GIANT")) {
             return st.allowZombiePickup;
         }
+        if (type.contains("PIGLIN")) return st.allowPiglinPickup;
         if (type.equals("FOX")) return st.allowFoxPickup;
         if (type.equals("ALLAY")) return st.allowAllayPickup;
         if (type.equals("COPPER_GOLEM")) return st.allowCopperGolemPickup;

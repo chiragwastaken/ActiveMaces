@@ -291,6 +291,14 @@ public final class ScarcityEngine {
         record.claims = new java.util.LinkedHashSet<>();
         for (MaceEnchant enchant : actual.keySet()) {
             if (bypass || cfg.enchanting.allowEnchanting) record.claims.add(enchant);
+            if (!bypass) {
+                Enchantment bukkit = enchant.bukkit();
+                int maxLevel = cfg.enchanting.maxLevels.getOrDefault(enchant, enchant.defaultMaxLevel());
+                int level = actual.getOrDefault(enchant, 0);
+                if (bukkit != null && maxLevel > 0 && level > maxLevel) {
+                    stack.addUnsafeEnchantment(bukkit, maxLevel);
+                }
+            }
         }
         record.lastSeenAt = System.currentTimeMillis();
         tracker.assignNewMace(record, stack, context);
@@ -780,6 +788,7 @@ public final class ScarcityEngine {
             if (now - record.lastSeenAt >= threshold) expired.add(record);
         }
         for (MaceRecord record : expired) {
+            String holderName = record.holderName;
             if (cfg.death.inactivityAction == dev.activemaces.config.ConfigEnums.InactivityAction.REVOKE_AND_FREE_SLOT) {
                 revokeMace(record, MaceState.EXPIRED, "inactivity_" + hours + "h", "SYSTEM", false, false);
             } else {
@@ -790,10 +799,10 @@ public final class ScarcityEngine {
                 Map<String, String> placeholders = new LinkedHashMap<>();
                 placeholders.put("serial", Integer.toString(record.serialNumber));
                 placeholders.put("uuid", record.shortUuid());
-                placeholders.put("player", record.holderName == null ? "unknown" : record.holderName);
+                placeholders.put("player", holderName == null ? "unknown" : holderName);
                 placeholders.put("action", cfg.death.inactivityAction.label);
                 placeholders.put("hours", Integer.toString(hours));
-                placeholders.put("summary", "Mace #" + record.serialNumber + " expired after " + hours + "h of inactivity (" + record.holderName + ").");
+                placeholders.put("summary", "Mace #" + record.serialNumber + " expired after " + hours + "h of inactivity (" + holderName + ").");
                 notifications.dispatch(NotificationEvent.EXPIRED, placeholders, null);
             }
         }
